@@ -1,5 +1,10 @@
-# Example Property Co portal: design v2 (calm premium)
-v1 is unchanged in ../. v2 replaces it as the build reference.
+# Design v2 (archive)
+
+Archive only. v2 is not the build reference. The current brief is [`docs/DESIGN_SYSTEM.md`](../../docs/DESIGN_SYSTEM.md). The CSS the portal ships is [`../final/`](../final/README.md) (Palette D). Screen HTML named below is not in this repository.
+
+## Original v2 notes
+
+v1 is unchanged in ../.
 
 ## Files
 - tokens.css / tokens.json: palette, status (colour + Lucide icon + label), type, spacing, radius, shadow, blur, easing.
