@@ -141,6 +141,19 @@ When a report is triaged P1:
 
 A failed text does not hold the offer back. The job shows that the office was not reached.
 
+### 8. Job pack and how long files are kept
+
+**Downloadable job pack.** Every report has one download, for the tenancy file, for the owner, or for a Fair Trading or tribunal dispute. One tap bundles:
+
+1. All photos on the report, as the originals, not thumbnails.
+2. Any voice notes.
+3. A compliance snapshot of the dispatched tradie **at the time of dispatch**: licence and insurance documents, or the verification record, with expiry dates. A later change to that tradie’s licence does not rewrite the snapshot.
+4. A plain-text or PDF summary: `MM` ref, property, trade, urgency, description, access notes, dispatched tradie, quoted price, and the status timeline.
+
+The download is office-scoped, the same rule as reading the report. A property manager can download packs only for jobs in offices they belong to. A principal can download for every office in the agency. The file is not a public link.
+
+**Retention, proposed.** Photos and voice notes are kept for a minimum of **7 years**, to line up with WA tenancy record-keeping. **This period is a proposal for Jake to confirm.** After that, the agency’s own setting chooses purge or archive. The config hook stores that choice and the period. **Auto-purge is not built in Slice 1.** Slice 1 writes the policy down and saves the setting. Nothing is deleted on a timer.
+
 ### Phase 1 done when
 
 - A tenant who has never seen the product can submit a photo or a voice note from a property QR, on a phone, and receive an `MM-` reference.
@@ -156,6 +169,8 @@ A failed text does not hold the offer back. The job shows that the office was no
 - Each office has its own after-hours number (or none) and its own P1 contact list. Another office’s number is not used.
 - A P1 report is offered to the next verified tradie, and that office’s emergency contacts are notified with the `MM` ref, address, trade, urgency, and a one-line description. The after-hours number, when set, is on the P1 confirmation and in that notification.
 - With no emergency contacts saved, the tradie is still offered the job, and the PM is prompted to add contacts.
+- A PM can download a job pack for a job in their office: original photos, voice notes, the dispatch-time compliance snapshot, and the summary. A job in another office is refused.
+- Retention of photos and voice notes is documented as a 7-year minimum, flagged as a proposal to confirm, with a config hook for purge or archive afterwards. Slice 1 does not auto-purge.
 - A second agency, using the same deploy, cannot see the first agency’s reports, properties, uploads or usage history.
 
 ## What already exists and stays
