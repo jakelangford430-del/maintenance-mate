@@ -1,6 +1,7 @@
 import { intakeDocument, qrDocument, respondDocument, statusDocument } from "./pages.js";
 import { qrSvg } from "./qr.js";
 import { canDownloadJobPack } from "./scope.js";
+import { handleSlice2 } from "./slice2-http.js";
 
 function json(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -66,6 +67,8 @@ export function propertyTokenFromPath(pathname, searchParams) {
 }
 
 export async function handlePublic(request, { service, origin, allowDemoOffice = false, actor = null }) {
+  const early = await handleSlice2(request, { service, actor, allowDemo: allowDemoOffice });
+  if (early) return early;
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   if (path === "/report" || path.startsWith("/p/")) return html(intakeDocument());
@@ -156,25 +159,12 @@ export async function jobPackResponse(ref, actor, service) {
 }
 
 export async function handleAuthedSlice(request, actor, service) {
+  const early = await handleSlice2(request, { service, actor, allowDemo: false });
+  if (early) return early;
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   if (path === "/api/job-pack" && request.method === "GET") {
     return jobPackResponse(url.searchParams.get("ref") || "", actor, service);
-  }
-  if (path === "/api/office-emergency" && request.method === "GET") {
-    if (!actor) return json({ error: "Sign in to continue." }, 401);
-    const officeId = actor.role === "admin" ? (url.searchParams.get("office") || "") : actor.officeId;
-    const office = await service.officeConfig(officeId);
-    if (!office) return json({ error: "That office was not found." }, 404);
-    return json({ office });
-  }
-  if (path === "/api/office-emergency" && request.method === "POST") {
-    if (!actor) return json({ error: "Sign in to continue." }, 401);
-    if (actor.role !== "admin") return json({ error: "That area is for an admin." }, 403);
-    const body = await request.json().catch(() => null);
-    if (!body?.office_id) return json({ error: "Choose the office." }, 400);
-    const saved = await service.saveOfficeEmergency(body.office_id, body);
-    return json(saved.ok ? saved : { error: saved.error }, saved.ok ? 200 : saved.status);
   }
   return null;
 }
@@ -182,10 +172,12 @@ export async function handleAuthedSlice(request, actor, service) {
 export function isPublicPath(pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
   return path === "/report" || path.startsWith("/p/") || path === "/respond" || path === "/job" || path === "/qr"
+    || path === "/register" || path === "/api/register" || path === "/api/register/suburbs" || path === "/api/trades"
     || path.startsWith("/api/intake") || path === "/api/respond" || path === "/api/job";
 }
 
 export function isPublicAsset(pathname) {
   return pathname === "/assets/tokens.css" || pathname === "/assets/intake.css" || pathname === "/assets/intake.js"
+    || pathname === "/assets/desk.css" || pathname === "/assets/desk.js" || pathname === "/assets/trades.js"
     || pathname.startsWith("/assets/brand/");
 }

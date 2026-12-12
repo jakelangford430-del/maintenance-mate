@@ -1,4 +1,6 @@
 import { canonicalTrade } from "../../../app/assets/trades.js";
+import { coversServiceArea } from "./julia-schema.js";
+import { agencyDispatchUnlocked, agencyLinkFor } from "./directory.js";
 
 /** Soft cap. A fourth offer is flagged and still sent. */
 export const defaultMaxQuotes = 3;
@@ -45,22 +47,39 @@ function coversSuburb(supplier, suburb) {
   return (supplier.suburbs || []).some((label) => suburbKey(label) === want);
 }
 
+function coversArea(supplier, report) {
+  if (coversSuburb(supplier, report.suburb)) return true;
+  return coversServiceArea({
+    service_suburbs: supplier.service_suburbs || [],
+    service_postcodes: supplier.service_postcodes || [],
+    base_postcode: supplier.base_postcode,
+    base_suburb: supplier.base_suburb,
+    region: supplier.region,
+  }, { suburb: report.suburb, postcode: report.postcode, region: report.region }).matched;
+}
+
 function takesUrgency(supplier, urgency) {
   if (urgency === "emergency" || urgency === "urgent") return supplier.handles_urgent === true;
   return true;
 }
 
 function tierFor(supplier, report, now) {
-  if (!isVerified(supplier, now)) return 0;
-  if (!coversTrade(supplier, report.trade) || !coversSuburb(supplier, report.suburb)) return 0;
+  const platform = isVerified(supplier, now);
+  const agencyUnlocked = agencyDispatchUnlocked(supplier, report.agency_id);
+  if (!platform && !agencyUnlocked) return 0;
+  if (!coversTrade(supplier, report.trade) || !coversArea(supplier, report)) return 0;
   if (!takesUrgency(supplier, report.urgency)) return 0;
   const sameOffice = supplier.office_id === report.office_id && supplier.agency_id === report.agency_id;
-  if (sameOffice && supplier.is_preferred === true && supplier.usage_confirmed === true) return 1;
-  if (supplier.pool === "network" && (supplier.agency_id == null || supplier.agency_id === "")) return 2;
+  if (sameOffice && platform && supplier.is_preferred === true && supplier.usage_confirmed === true) return 1;
+  if (agencyUnlocked) return 1;
+  if (platform && (supplier.pool === "network" || supplier.pool === "directory") && (supplier.agency_id == null || supplier.agency_id === "")) return 2;
   return 0;
 }
 
-export function complianceSnapshot(supplier, at) {
+export function complianceSnapshot(supplier, at, agencyId) {
+  const platform = supplier.licence_verified === true && supplier.insurance_verified === true;
+  const link = agencyLinkFor(supplier, agencyId);
+  const agency = !platform && agencyDispatchUnlocked(supplier, agencyId);
   return {
     captured_at: at,
     supplier_id: supplier.id,
@@ -75,6 +94,15 @@ export function complianceSnapshot(supplier, at) {
     insurance_expires: supplier.insurance_expires || null,
     insurance_verified: supplier.insurance_verified === true,
     active: supplier.active === true,
+    verification_kind: platform ? "platform" : agency ? "agency" : "unverified",
+    verification_label: platform ? "Platform-verified" : agency ? "Agency-verified" : "Not verified",
+    agency_id: agency ? (link?.org_id || agencyId) : null,
+    agency_verified: agency,
+    agency_verified_by: agency ? link?.agency_verified_by || null : null,
+    agency_verified_at: agency ? link?.agency_verified_at || null : null,
+    agency_verification_note: agency ? link?.agency_verification_note || null : null,
+    agency_licence_checked: agency ? true : false,
+    agency_insurance_sighted: agency ? true : false,
   };
 }
 
@@ -99,6 +127,9 @@ export function rankSuppliers(report, candidates, { now = new Date(), excludeIds
   }
   ranked.sort((a, b) => {
     if (a.tier !== b.tier) return a.tier - b.tier;
+    const aPlatform = a.licence_verified === true && a.insurance_verified === true ? 0 : 1;
+    const bPlatform = b.licence_verified === true && b.insurance_verified === true ? 0 : 1;
+    if (aPlatform !== bPlatform) return aPlatform - bPlatform;
     if (a.tier === 1) {
       const left = a.usage_confirmed_at || "";
       const right = b.usage_confirmed_at || "";
@@ -116,7 +147,7 @@ export function failureTags(report, candidates, now = new Date()) {
     if (!supplier || supplier.source === "import") continue;
     if (!coversTrade(supplier, report.trade)) continue;
     sawTrade = true;
-    if (!coversSuburb(supplier, report.suburb)) tags.add("suburb");
+    if (!coversArea(supplier, report)) tags.add("suburb");
     else if (!isVerified(supplier, now)) {
       const expired = supplier.licence_expires && new Date(supplier.licence_expires).getTime() < now.getTime();
       tags.add(supplier.licence_verified !== true || expired ? "licence" : "insurance_or_active");
@@ -153,7 +184,7 @@ export function selectDispatch(report, candidates, options = {}) {
     matched: true,
     tier: winner.tier,
     supplier: publicSupplier(winner),
-    compliance: complianceSnapshot(winner, now.toISOString()),
+    compliance: complianceSnapshot(winner, now.toISOString(), report.agency_id),
     queue: ranked.map((supplier) => publicSupplier(supplier)),
     failed: [],
     reason: winner.tier === 1

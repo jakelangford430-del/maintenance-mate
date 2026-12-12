@@ -1,15 +1,21 @@
-import { createMemoryStore } from "./memory-store.js";
+import { openStore } from "./open-store.js";
 import { createService } from "./service.js";
 
 let service;
+let opening;
 
-/** One in-process store so a report and its tradie link stay on the same server. */
+/** One store per process. DATABASE_URL keeps it across serverless invocations. */
 export function getSliceService(origin, secret) {
-  service ??= createService({
-    store: createMemoryStore(),
-    secret: secret || "example-intake-secret",
-    origin: origin || "http://localhost",
+  opening ??= openStore().then((store) => {
+    service = createService({
+      store,
+      secret: secret || process.env.INTAKE_TOKEN_SECRET || process.env.SESSION_SECRET || "example-intake-secret",
+      origin: origin || "http://localhost",
+    });
+    return service;
   });
-  service.setOrigin(origin);
-  return service;
+  return opening.then((ready) => {
+    ready.setOrigin(origin);
+    return ready;
+  });
 }

@@ -280,7 +280,7 @@ export default async (req, context) => {
   const url = new URL(req.url);
   if (isPublicAsset(url.pathname)) return context.next();
   if (isPublicPath(url.pathname)) {
-    const service = getSliceService(url.origin, env("INTAKE_TOKEN_SECRET") || env("SESSION_SECRET"));
+    const service = await getSliceService(url.origin, env("INTAKE_TOKEN_SECRET") || env("SESSION_SECRET"));
     const pub = await handlePublic(req, { service, origin: url.origin });
     if (pub) return pub;
   }
@@ -326,7 +326,7 @@ export default async (req, context) => {
     return json({ admin: user === "pin" || !A.length || A.includes(user), via: user === "pin" ? "pin" : "password", person: user === "pin" ? null : user });
   }
   {
-    const service = getSliceService(url.origin, env("INTAKE_TOKEN_SECRET") || env("SESSION_SECRET"));
+    const service = await getSliceService(url.origin, env("INTAKE_TOKEN_SECRET") || env("SESSION_SECRET"));
     const slice = await handleAuthedSlice(req, actorFromUser(user, PEOPLE), service);
     if (slice) return slice;
   }

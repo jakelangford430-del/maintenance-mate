@@ -21,6 +21,23 @@ const verified = {
 
 export const AGENCY = { id: "agency_example", name: "Example Property Co" };
 
+export const AGENCIES = [
+  {
+    id: "agency_example",
+    name: "Example Property Co",
+    service_suburbs: ["Mandurah", "Halls Head", "Dawesville", "South Perth", "Perth", "Bunbury"],
+    service_postcodes: ["6210", "6211", "6151", "6000", "6230"],
+    regions: ["Mandurah", "Perth", "South Perth", "Bunbury", "Peel"],
+  },
+  {
+    id: "agency_coast",
+    name: "Example Coast Realty",
+    service_suburbs: ["Fremantle", "South Fremantle"],
+    service_postcodes: ["6160"],
+    regions: ["Fremantle"],
+  },
+];
+
 export const OFFICES = [
   {
     id: "office_mandurah",
@@ -64,6 +81,8 @@ export const PROPERTIES = [
     office_name: "Mandurah",
     address: "12 Example Oak Street, Mandurah WA 6210",
     suburb: "Mandurah",
+    postcode: "6210",
+    region: "Mandurah",
   },
   {
     token: "example-perth-river",
@@ -76,6 +95,8 @@ export const PROPERTIES = [
     office_name: "Perth",
     address: "4 Example River Road, South Perth WA 6151",
     suburb: "South Perth",
+    postcode: "6151",
+    region: "South Perth",
   },
   {
     token: "example-bunbury-bay",
@@ -88,6 +109,8 @@ export const PROPERTIES = [
     office_name: "Bunbury",
     address: "8 Example Bay View, Bunbury WA 6230",
     suburb: "Bunbury",
+    postcode: "6230",
+    region: "Bunbury",
   },
 ];
 
@@ -295,6 +318,7 @@ export const SUPPLIERS = [
 export function cloneSeed() {
   return {
     agency: structuredClone(AGENCY),
+    agencies: structuredClone(AGENCIES),
     offices: structuredClone(OFFICES),
     properties: structuredClone(PROPERTIES),
     suppliers: structuredClone(SUPPLIERS),
