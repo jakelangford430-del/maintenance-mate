@@ -88,3 +88,45 @@
 }
 /* Note on orange CTA text: white on #FF6B3D is 2.9:1 (fails AA for normal text).
    Mockups use navy #0F1B3D text on orange buttons (6.6:1) at 15px/800. */
+
+/* ===================== v2 premium layer (Dec 2026) =====================
+   Additive only: every v1 token above is unchanged. New hexes below are lighter
+   "on-navy" tints of the existing orange / teal, used ONLY for icons on the navy band.
+   Flag for engineering (DESIGN_SYSTEM.md: no one-off hex in a feature PR): adopt as tokens or drop. */
+:root{
+  /* luminous icon tints for dark surfaces */
+  --mm-gold-glow:  #FFC93C;   /* = --mm-yellow */
+  --mm-coral-glow: #FF8B66;   /* lighter --mm-orange, icons on navy only */
+  --mm-mint-glow:  #38DFC4;   /* lighter --mm-teal, icons on navy only */
+  --mm-sky-glow:   #8FD3FF;   /* = --mm-sky */
+
+  /* obsidian navy band */
+  --mm-band-bg: linear-gradient(160deg, #13224D 0%, #0B1533 100%);
+  --mm-band-rim: inset 0 1px 0 rgba(255,255,255,.10), inset 0 0 0 1px rgba(255,255,255,.05);
+  --mm-frost-bg: rgba(255,255,255,.06);
+  --mm-frost-rim: rgba(255,255,255,.11);
+  --mm-frost-sheen: inset 0 1px 0 rgba(255,255,255,.10);
+
+  /* icon badges */
+  --mm-badge-radius: 12px;
+  --mm-badge-light-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 0 0 1px rgba(15,27,61,.06), 0 1px 2px rgba(15,27,61,.05);
+  --mm-icon-stroke: 1.75px;
+  --mm-icon-duo-opacity: .18;
+
+  /* depth (DESIGN_SYSTEM.md) */
+  --mm-shadow-rest: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 2px rgba(15,27,61,.04), 0 10px 30px -12px rgba(15,27,61,.12);
+  --mm-shadow-raise: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 4px rgba(15,27,61,.05), 0 24px 60px -24px rgba(15,27,61,.28);
+  --mm-shadow-stage: 0 2px 6px rgba(10,18,48,.10), 0 40px 80px -32px rgba(10,18,48,.45);
+  --mm-radius-card-v2: 20px;
+
+  /* motion: smooth, short, no layout shift (transform/shadow only) */
+  --mm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mm-dur-fast: 120ms;
+  --mm-dur: 180ms;               /* DESIGN_SYSTEM.md: motion stays under 200ms */
+  --mm-lift: translateY(-2px);
+
+  /* focus (DESIGN_SYSTEM.md): 2px orange ring, 2px offset; sky on navy */
+  --mm-focus-light: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--mm-orange);
+  --mm-focus-dark: 0 0 0 2px #0F1B3D, 0 0 0 4px var(--mm-sky);
+}
+@media (prefers-reduced-motion: reduce){ :root{ --mm-dur-fast:0ms; --mm-dur:0ms; --mm-lift:none; } }
