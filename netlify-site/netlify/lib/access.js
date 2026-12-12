@@ -17,6 +17,14 @@ export const PM_API = new Set([
   "/api/optouts",
   "/api/job-pack",
   "/api/office-emergency",
+  "/api/directory",
+  "/api/directory/verify",
+  "/api/notifications",
+  "/api/import/preview",
+  "/api/import/commit",
+  "/api/usage",
+  "/api/concierge",
+  "/api/concierge/dispatch",
 ]);
 
 /**

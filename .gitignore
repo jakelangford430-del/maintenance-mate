@@ -15,3 +15,6 @@ matt-batches/
 netlify-site/public/
 *.csv
 *.xlsx
+# Synthetic import fixtures are anonymised examples and are safe to commit.
+!netlify-site/fixtures/*.csv
+netlify-site/data/

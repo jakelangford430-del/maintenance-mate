@@ -3,15 +3,34 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { createMemoryStore } from "./netlify/lib/memory-store.js";
 import { createService } from "./netlify/lib/service.js";
+import { loadDirectoryPayload } from "./netlify/lib/directory-loader.js";
 import { handlePublic, isPublicAsset } from "./netlify/lib/public-http.js";
 
 const root = join(import.meta.dirname, "..", "app");
 const port = Number(process.env.PORT || 4173);
 const origin = `http://127.0.0.1:${port}`;
+const store = createMemoryStore();
 const service = createService({
-  store: createMemoryStore(),
+  store,
   secret: process.env.INTAKE_TOKEN_SECRET || "example-intake-secret",
   origin,
+});
+const sample = JSON.parse(await readFile(new URL("./fixtures/julia-v1.2.0.sample.json", import.meta.url), "utf8"));
+await store.upsertDirectoryContractors(loadDirectoryPayload(sample).records);
+await service.directory.registerContractor({
+  business_name: "Example Self Registered Plumbing",
+  contact_name: "Example Tradie",
+  phone: "0400 900 201",
+  email: "self.plumb@example-tradie.test",
+  trades: ["Plumbing & gas"],
+  suburbs: ["Mandurah"],
+  after_hours: true,
+  licence_type: "plumbing_contractor",
+  licence_number: "EXAMPLE-SELF-1",
+  licence_expiry: "2027-12-31",
+  insurance_provider: "Example Mutual",
+  insurance_policy: "EX-SELF-1",
+  insurance_expiry: "2027-06-30",
 });
 
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".json": "application/json" };
@@ -51,7 +70,11 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`Slice 1 listening on ${origin}`);
+  console.log(`Maintenance Mate listening on ${origin}`);
   console.log(`${origin}/p/example-mandurah-oak`);
-  console.log(`${origin}/qr`);
+  console.log(`${origin}/desk`);
+  console.log(`${origin}/register`);
+  console.log(`${origin}/directory`);
+  console.log(`${origin}/import`);
+  console.log(`${origin}/office`);
 });

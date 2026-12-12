@@ -1,6 +1,8 @@
+import { canonicalTrade } from "../../../app/assets/trades.js";
 import { validatePhotoList, validateVoice, photoError } from "./photos.js";
 import { URGENCY, triageReport } from "./triage.js";
 import { selectDispatch } from "./dispatch.js";
+import { createDirectoryApi } from "./directory-api.js";
 import { emergencyPlan, validateEmergencySetup } from "./emergency.js";
 import { tenantAcceptNotice, tenantDispatchNotice, tradieDispatchNotice } from "./notify.js";
 import { propertyMeSummary } from "./propertyme.js";
@@ -129,12 +131,15 @@ function timelineFor(report, dispatch) {
 
 export function createService({ store, secret, now = () => new Date(), origin = "http://localhost" }) {
   let publicOrigin = origin;
+  const directory = createDirectoryApi({ store, now });
   async function offer(report, excludeIds, fallback) {
-    const candidates = await store.listSuppliers();
+    const candidates = await directory.candidatesFor(report.agency_id);
     const decision = selectDispatch(
       {
         trade: report.trade,
         suburb: report.suburb,
+        postcode: report.postcode,
+        region: report.region,
         urgency: report.urgency,
         office_id: report.office_id,
         agency_id: report.agency_id,
@@ -220,7 +225,7 @@ export function createService({ store, secret, now = () => new Date(), origin = 
       const rows = await store.listProperties();
       return rows.filter((property) => property.example).map(publicProperty);
     },
-    async submit(input) {
+    async submit(input, options = {}) {
       if (clean(input?.website, 80)) return { ok: true, honeypot: true, report: null };
       const property = await store.getProperty(input?.property);
       if (!property) return { ok: false, status: 404, error: "This property link isn't valid." };
@@ -242,6 +247,7 @@ export function createService({ store, secret, now = () => new Date(), origin = 
         hints: Array.isArray(input?.hints) ? input.hints : [],
         urgency,
       });
+      if (canonicalTrade(input?.trade)) triage.trade = canonicalTrade(input.trade);
       const n = await store.nextNumber();
       const wo = `MM-${1000 + n}`;
       const created = now().toISOString();
@@ -275,6 +281,8 @@ export function createService({ store, secret, now = () => new Date(), origin = 
         property_token: property.token,
         address: property.address,
         suburb: property.suburb,
+        postcode: property.postcode || null,
+        region: property.region || null,
         description,
         access_notes: clean(input?.access_notes, 500),
         location: clean(input?.location, 120),
@@ -307,7 +315,9 @@ export function createService({ store, secret, now = () => new Date(), origin = 
         summary: `Report ${wo} received for ${property.address}.`,
         data: {},
       });
-      const offered = await offer(report, [], []);
+      const offered = options.dispatch === false
+        ? { decision: null, dispatch: null, tenantNotice: null }
+        : await offer(report, [], []);
       let emergency = null;
       if (triage.p1) {
         const office = await store.getOffice(property.office_id);
@@ -472,6 +482,7 @@ export function createService({ store, secret, now = () => new Date(), origin = 
       return {
         id: office.id,
         name: office.name,
+        agency_id: office.agency_id,
         after_hours_emergency_phone: office.after_hours_emergency_phone,
         emergency_contacts: office.emergency_contacts || [],
         retention,
@@ -490,6 +501,28 @@ export function createService({ store, secret, now = () => new Date(), origin = 
       const office = report ? await store.getOffice(report.office_id) : null;
       return buildJobPack(store, report, actor, retentionPolicy(office));
     },
+    async dispatchHeld(reportId, { supplierId } = {}) {
+      const report = await store.getReport(reportId);
+      if (!report) return { ok: false, status: 404, error: "That report was not found." };
+      if (report.status === "accepted") return { ok: false, status: 409, error: "This job has already been accepted." };
+      const previous = await store.listDispatches(report.id);
+      const exclude = previous.map((row) => row.supplier_id);
+      let fallback = [];
+      if (supplierId) {
+        const candidates = await directory.candidatesFor(report.agency_id);
+        const chosen = candidates.find((row) => row.id === supplierId);
+        if (!chosen) return { ok: false, status: 404, error: "That contractor was not found." };
+        const others = candidates.filter((row) => row.id !== supplierId).map((row) => row.id);
+        exclude.push(...others);
+        fallback = ["The office chose this contractor."];
+      }
+      const offered = await offer(report, exclude, fallback);
+      if (!offered.dispatch) {
+        return { ok: false, status: 409, error: offered.decision?.reason || "That contractor cannot be dispatched until they are platform-verified or verified by your agency." };
+      }
+      const fresh = await store.getReport(report.id);
+      return { ok: true, report: publicReport(fresh), dispatch: publicDispatch(offered.dispatch), propertyMeSummary: propertyMeSummary(fresh) };
+    },
     async fileForToken(key, token) {
       const payload = await readPayload(token, secret);
       const report = payload?.r ? await store.getReport(payload.r) : await store.getReport(token);
@@ -498,5 +531,6 @@ export function createService({ store, secret, now = () => new Date(), origin = 
       if (!owned) return null;
       return store.getFile(key);
     },
+    directory,
   };
 }

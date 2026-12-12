@@ -9,6 +9,11 @@ export function createMemoryStore(seed = cloneSeed()) {
     offices: seed.offices,
     properties: seed.properties,
     suppliers: seed.suppliers,
+    agencies: seed.agencies || [],
+    directory: [],
+    orgLinks: [],
+    notifications: [],
+    uploads: [],
     reports: [],
     dispatches: [],
     events: [],
@@ -104,6 +109,79 @@ export function createMemoryStore(seed = cloneSeed()) {
       const found = state.files[key];
       if (!found) return null;
       return { ...found, bytes: found.bytes.slice() };
+    },
+    async listAgencies() {
+      return clone(state.agencies);
+    },
+    async getAgency(id) {
+      const found = state.agencies.find((agency) => agency.id === id);
+      return found ? clone(found) : null;
+    },
+    async listDirectory() {
+      return clone(state.directory);
+    },
+    async getDirectoryContractor(id) {
+      const found = state.directory.find((row) => row.contractor_id === id);
+      return found ? clone(found) : null;
+    },
+    async upsertDirectoryContractors(records) {
+      for (const record of records || []) {
+        const index = state.directory.findIndex((row) => row.contractor_id === record.contractor_id);
+        if (index >= 0) state.directory[index] = clone(record);
+        else state.directory.push(clone(record));
+      }
+      return state.directory.length;
+    },
+    async listOrgContractors(orgId) {
+      return clone(state.orgLinks.filter((link) => !orgId || link.org_id === orgId));
+    },
+    async getOrgContractor(id) {
+      const found = state.orgLinks.find((link) => link.id === id);
+      return found ? clone(found) : null;
+    },
+    async upsertOrgContractor(link) {
+      const index = state.orgLinks.findIndex((row) => row.id === link.id);
+      if (index >= 0) state.orgLinks[index] = { ...state.orgLinks[index], ...clone(link) };
+      else state.orgLinks.push(clone(link));
+      return clone(state.orgLinks.find((row) => row.id === link.id));
+    },
+    async listNotifications(orgId) {
+      return clone(state.notifications.filter((note) => !orgId || note.org_id === orgId));
+    },
+    async upsertNotification(note) {
+      const index = state.notifications.findIndex((row) => row.id === note.id);
+      if (index >= 0) state.notifications[index] = { ...state.notifications[index], ...clone(note) };
+      else state.notifications.push(clone(note));
+      return clone(state.notifications.find((row) => row.id === note.id));
+    },
+    async insertUpload(upload) {
+      state.uploads.push(clone(upload));
+      return clone(upload);
+    },
+    dumpState() {
+      const files = {};
+      for (const [key, file] of Object.entries(state.files)) {
+        files[key] = { ...file, bytes_b64: Buffer.from(file.bytes).toString("base64") };
+        delete files[key].bytes;
+      }
+      return clone({ ...state, files });
+    },
+    loadState(saved) {
+      if (!saved || typeof saved !== "object") return;
+      for (const key of ["offices", "properties", "suppliers", "agencies", "directory", "orgLinks", "notifications", "uploads", "reports", "dispatches", "events"]) {
+        if (Array.isArray(saved[key])) state[key] = saved[key];
+      }
+      if (Number.isInteger(saved.n)) state.n = saved.n;
+      state.files = {};
+      for (const [key, file] of Object.entries(saved.files || {})) {
+        state.files[key] = {
+          key,
+          report_id: file.report_id,
+          mime: file.mime,
+          name: file.name,
+          bytes: Buffer.from(file.bytes_b64 || "", "base64"),
+        };
+      }
     },
   };
 }
