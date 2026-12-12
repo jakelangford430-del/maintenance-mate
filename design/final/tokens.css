@@ -1,23 +1,149 @@
-/* Example Property Co — tokens FINAL · Palette D Midnight & Rose Gold */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap');
-:root{
-  --navy-950:#0D0E18;--navy-900:#171927;--navy-700:#282C42;--navy-500:#4C5170;--navy-50:#EEF1F5;
-  --platinum:#ECE6EA;--platinum-300:#C9CDD4;--silver-700:#5E5E6D;
-  --ivory:#F7F3F1;--ivory-2:#F2EDE4;--paper:#FFFCFB;--ink:#1A1B26;
-  --champagne:#D4A491;      /* hairlines, dots, focus — decorative or on navy */
-  --champagne-ink:#8A5240;  /* champagne for text on light (5.4:1 on ivory) */
-  --bg:var(--ivory);--surface:rgba(255,252,251,.78);--text:var(--ink);--muted:var(--silver-700);--champagne-bg:#F6E6E0;--glow:#F0DFD8;--bar-bg:rgba(247,243,241,.7);--tabbar-bg:rgba(23,25,39,.88);
-  --grade-a:#2F6B50;--grade-b:#4C5170;--grade-c:#7A5B0C;--grade-d:#9E2626;
-  --hair:rgba(22,27,36,.08);
-  --safe:#2F6B50;--watch:#7A5B0C;--risk:#A4481A;--critical:#9E2626;
-  --safe-bg:#E6F0EA;--watch-bg:#F6EED6;--risk-bg:#F9E7DC;--critical-bg:#F7E1E1;
-  --font-display:'Cormorant Garamond',Georgia,serif;--font-ui:'Inter',system-ui,sans-serif;
-  --fs-cap:.75rem;--fs-sm:.9375rem;--fs-md:1.0625rem;--fs-lg:1.25rem;--fs-h3:1.75rem;--fs-h2:2.5rem;--fs-h1:4rem;
-  --lh-display:1.08;--lh-body:1.65;
-  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:40px;--s-7:64px;--s-8:96px;--s-9:128px;
-  --r-sm:8px;--r-md:14px;--r-lg:24px;--r-pill:999px;
-  --shadow-soft:0 1px 0 rgba(255,255,255,.7) inset,0 10px 30px -12px rgba(16,29,48,.14);
-  --shadow-lift:0 24px 60px -24px rgba(16,29,48,.28);
-  --blur:saturate(140%) blur(14px);
-  --ease:cubic-bezier(.2,.7,.2,1);
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=Inter:wght@100..900&family=JetBrains+Mono:wght@400..700&display=swap');
+/* Maintenance Mate — Agency App design tokens (v1, Dec 2026)
+   Drop-in CSS custom properties for the repo. Palette is the existing MM palette;
+   elevation, radii and type scale are the new premium-SaaS layer. */
+
+/* Fonts: load via Google Fonts in the app:
+   https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=Inter:wght@100..900&family=JetBrains+Mono:wght@400..700&display=swap */
+
+:root {
+  /* ---------- Colour: brand ---------- */
+  --mm-navy: #0F1B3D;
+  --mm-navy-deep: #0A1230;
+  --mm-navy-raised: #1B2B5E;
+
+  --mm-orange: #FF6B3D;          /* fills / CTAs only (navy or white text on it, see note) */
+  --mm-orange-hover: #F25A2B;
+  --mm-orange-text: #A83A12;     /* AA-safe orange for text on light surfaces */
+  --mm-orange-tint: #FFE3D6;
+
+  --mm-yellow: #FFC93C;
+  --mm-yellow-tint: #FFF1C9;
+
+  --mm-teal: #19C3A8;
+  --mm-teal-ink: #0B6B5A;        /* AA-safe teal text */
+  --mm-teal-tint: #D3F6EF;
+
+  --mm-sky: #8FD3FF;
+  --mm-sky-tint: #DCEEFF;
+  --mm-sky-ink: #1B4F80;         /* text on sky tint (derived, AA) */
+
+  /* ---------- Colour: surfaces & text ---------- */
+  --mm-paper: #FFFFFF;
+  --mm-ground: #EEF1FA;
+  --mm-ground-soft: #F6F8FC;
+  --mm-ink: #0F1B3D;             /* primary text = navy */
+  --mm-muted: #3D4A73;           /* secondary text (7.9:1 on white) */
+  --mm-subtle: #5D6890;          /* tertiary text / meta (5.3:1 on white) */
+  --mm-on-navy: #FFFFFF;
+  --mm-on-navy-muted: #B7C0DD;   /* secondary text on navy (9:1) */
+
+  /* ---------- Lines ---------- */
+  --mm-hairline: rgba(15, 27, 61, 0.08);
+  --mm-hairline-strong: rgba(15, 27, 61, 0.14);
+  --mm-hairline-on-navy: rgba(255, 255, 255, 0.10);
+  --mm-focus-ring: 0 0 0 4px rgba(255, 107, 61, 0.18);
+
+  /* ---------- Elevation (layered, soft — replaces 2px outlines + offset comic shadows) ---------- */
+  --mm-shadow-xs: 0 1px 2px rgba(15, 27, 61, 0.04);
+  --mm-shadow-sm: 0 1px 2px rgba(15, 27, 61, 0.04), 0 8px 24px -6px rgba(15, 27, 61, 0.08);
+  --mm-shadow-md: 0 1px 2px rgba(15, 27, 61, 0.05), 0 12px 32px -8px rgba(15, 27, 61, 0.12);
+  --mm-shadow-lg: 0 2px 4px rgba(15, 27, 61, 0.06), 0 24px 48px -12px rgba(15, 27, 61, 0.22);
+  --mm-shadow-cta: 0 1px 2px rgba(168, 58, 18, 0.20), 0 6px 16px -4px rgba(255, 107, 61, 0.45);
+
+  /* ---------- Radii ---------- */
+  --mm-radius-sm: 8px;
+  --mm-radius-control: 10px;     /* inputs, buttons */
+  --mm-radius-card: 14px;        /* cards (12–16 range) */
+  --mm-radius-panel: 16px;
+  --mm-radius-hero: 20px;
+  --mm-radius-pill: 999px;
+
+  /* ---------- Spacing (4px base) ---------- */
+  --mm-space-1: 4px;  --mm-space-2: 8px;  --mm-space-3: 12px; --mm-space-4: 16px;
+  --mm-space-5: 20px; --mm-space-6: 24px; --mm-space-8: 32px; --mm-space-10: 40px;
+  --mm-space-12: 48px; --mm-space-16: 64px;
+
+  /* ---------- Typography ---------- */
+  --mm-font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --mm-font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mm-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  /* scale: size / line-height / weight */
+  --mm-text-display: 700 44px/1.08 var(--mm-font-display);
+  --mm-text-h1: 700 32px/1.15 var(--mm-font-display);
+  --mm-text-h2: 700 22px/1.25 var(--mm-font-display);
+  --mm-text-h3: 700 17px/1.3 var(--mm-font-display);
+  --mm-text-body-lg: 500 16px/1.55 var(--mm-font-ui);
+  --mm-text-body: 500 14px/1.55 var(--mm-font-ui);
+  --mm-text-label: 700 13px/1.3 var(--mm-font-ui);
+  --mm-text-caption: 600 12px/1.4 var(--mm-font-ui);
+  --mm-text-overline: 800 11px/1.2 var(--mm-font-ui); /* + letter-spacing .12em uppercase */
+  --mm-text-ref: 600 13px/1.2 var(--mm-font-mono);
+  --mm-tracking-display: -0.025em;
+
+  /* ---------- Layout ---------- */
+  --mm-sidebar-w: 264px;
+  --mm-control-h: 44px;
+  --mm-control-h-lg: 52px;
+}
+/* Note on orange CTA text: white on #FF6B3D is 2.9:1 (fails AA for normal text).
+   Mockups use navy #0F1B3D text on orange buttons (6.6:1) at 15px/800. */
+
+
+/* Legacy names used by the existing portal. Values now follow the orange-and-blue tokens. */
+:root {
+  --navy-950: var(--mm-navy-deep);
+  --navy-900: var(--mm-navy);
+  --navy-700: var(--mm-navy-raised);
+  --navy-500: var(--mm-muted);
+  --navy-50: var(--mm-sky-tint);
+  --platinum: var(--mm-ground);
+  --platinum-300: var(--mm-on-navy-muted);
+  --silver-700: var(--mm-subtle);
+  --ivory: var(--mm-ground);
+  --ivory-2: var(--mm-ground-soft);
+  --paper: var(--mm-paper);
+  --ink: var(--mm-ink);
+  --champagne: var(--mm-orange);
+  --champagne-ink: var(--mm-orange-text);
+  --champagne-bg: var(--mm-orange-tint);
+  --glow: var(--mm-orange-tint);
+  --bg: var(--mm-ground);
+  --surface: var(--mm-paper);
+  --text: var(--mm-ink);
+  --muted: var(--mm-muted);
+  --bar-bg: rgba(238, 241, 250, .86);
+  --tabbar-bg: rgba(15, 27, 61, .92);
+  --grade-a: var(--mm-teal-ink);
+  --grade-b: var(--mm-muted);
+  --grade-c: #7A5B0C;
+  --grade-d: #9E2626;
+  --safe: var(--mm-teal-ink);
+  --watch: #7A5B0C;
+  --risk: var(--mm-orange-text);
+  --critical: #9E2626;
+  --safe-bg: var(--mm-teal-tint);
+  --watch-bg: var(--mm-yellow-tint);
+  --risk-bg: var(--mm-orange-tint);
+  --critical-bg: #F7E1E1;
+  --hair: var(--mm-hairline);
+  --font-display: var(--mm-font-display);
+  --font-ui: var(--mm-font-ui);
+  --fs-cap: .75rem;
+  --fs-sm: .9375rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.25rem;
+  --fs-h3: 1.75rem;
+  --fs-h2: 2rem;
+  --fs-h1: 2.75rem;
+  --lh-display: 1.08;
+  --lh-body: 1.55;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 40px; --s-7: 64px; --s-8: 96px; --s-9: 128px;
+  --r-sm: 8px; --r-md: 14px; --r-lg: 20px; --r-pill: 999px;
+  --shadow-soft: var(--mm-shadow-sm);
+  --shadow-lift: var(--mm-shadow-lg);
+  --blur: saturate(140%) blur(14px);
+  --ease: cubic-bezier(.2, .7, .2, 1);
 }
