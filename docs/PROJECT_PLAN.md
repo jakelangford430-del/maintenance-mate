@@ -18,7 +18,7 @@ Later phases extend the recovery portal that already exists (backlog, outgoing r
 - **Property manager.** Runs a rent roll in one office. Lives in email and the trust system (PropertyMe is the one the current portal already copies into). Will use this if it is obvious, and will go back to the phone if it asks them to learn a dashboard.
 - **Office admin.** Keeps the tradie list and the property list up to date.
 - **Principal or director.** More than one office. Needs each office’s work kept separate, and a way to see across them.
-- **Tradie.** Receives a clear job with the photo or voice note, the suburb, and how urgent it is, and answers from a link: accept and offer a price, or decline. Joining the wider directory is optional and always reviewed.
+- **Tradie.** Receives a clear job with the photo or voice note, the suburb, how urgent it is, and the access notes, and answers from a link: accept and offer a price, or decline. Joining the wider directory is optional and always reviewed.
 
 Language in the product stays in that vocabulary: property, office, tenant, owner, tradie, work order, outgoing inspection. Avoid “ticket”, “workspace”, and “automation”.
 
@@ -34,6 +34,7 @@ Replace the single `/request` form in `netlify-site/netlify/lib/jobs_api.js`.
   - **Photo.** Camera or library. At least the types already allowed (JPEG, PNG, WebP, HEIC), 6 MB, stored in the existing `job-photos` blob store.
   - **Voice note.** Record in the browser. Store the audio next to photos. A written summary can be added later; the recording itself is the report, so a tenant who struggles to type is not blocked on a transcript.
   - **Typed description.** Short, with “where in the property?” as it works today.
+- **Access notes.** One field for how to get in: gate code, pets, parking, best time to call, anything the tradie would otherwise discover on the doorstep. Optional for the tenant. The same field is on the concierge desk.
 - Urgency in plain words (for example “water is coming in now”, “we can wait”, “when you can”), mapped to the existing P1–P4 triage. Keyword rules in `app/config.json` `property_categories` and `vacate` still run, and a person can correct them.
 - Safety copy stays on the page: 000, gas, power, burst water. Urgent choices do not hide that.
 - The thank-you page shows the `MM-` reference and one sentence on what happens next. If a photo or recording failed, the page says so and lets them retry before they leave.
@@ -81,7 +82,7 @@ This sits in the Phase 1 loop, immediately after the two-tier match. It is not a
 
 The two tiers are the ones above: this agency’s preferred and usage-confirmed tradies first, then the broader verified pool. (Cross-office sharing, when a principal has turned it on, stays inside the first tier.)
 
-- The matched tradie gets a single response link by SMS or email. The page shows the photo, the voice note, the suburb, and the urgency. No account.
+- The matched tradie gets a single response link by SMS or email. The page shows the photo, the voice note, the suburb, the urgency, and the access notes. No account.
 - Two actions. **Accept** asks for a price. **Decline** asks for nothing else.
 - The agency sees that status on the job: offered, accepted, or declined, and the price when there is one.
 - A decline dispatches the same job to the next eligible tradie in that two-tier order, and the job shows who declined and who it went to.
@@ -99,13 +100,28 @@ The flow is a short sequence, one job at a time:
 1. **Who is it for?** Tenant or owner, and which property. Search this office’s properties. If they paste an address, confirm the match before saving. Never silently attach the report to the wrong property.
 2. **What’s wrong?** Same three inputs as the tenant page: photo, voice note, typed. If they have none of the three, stop and ask. A report with no description is not lodged.
 3. **How urgent, and what trade?** Show the suggested triage and trade, in words, and let them change it. Explain P1 in the same language as the safety banner.
-4. **What’s missing?** A single list: photo, urgency, property, tenancy contact, access notes. Each missing item is a prompt, not a red error dumped from JSON.
+4. **What’s missing?** A single list: photo, urgency, property, tenancy contact, and the access-notes field when it is blank. Each missing item is a prompt, not a red error dumped from JSON. Access notes are a real field (gate code, pets, entry, best time to call, parking), shared with the tenant page, and they travel with the offer.
 5. **Who will do it?** Show the dispatch result in the order above: “Your plumber, used on 12 March” or “No one on your list covers this suburb — here is a verified plumber who does” or “No verified match”. The PM does not open a directory and hunt unless they choose to override.
 6. **After submit.** One next step, in a sentence. Examples: “Offered to Parkes Plumbing. Waiting for them to accept and send a price.” “Parkes Plumbing declined. Offered to the next plumber.” “Parkes Plumbing accepted at $180.” “Saved as a draft. Add a photo, then it can be sent.” “Parked for the outgoing inspection. It will not be dispatched.”
 
 Lodging on behalf of someone records the staff member as the actor and the tenant or owner as the contact. That split already exists in spirit (`created_by` versus `tenant_name` on `job_flow`). Keep it.
 
 Override is allowed: a PM may pick a different verified tradie and must give a one-line reason. The override is stored. They may not dispatch an opted-out tradie or one whose licence has lapsed; the screen explains why.
+
+### 6. Tenant updates, access, and the PropertyMe paste
+
+Three small pieces that close the loop for the people already in it. They are Phase 1.
+
+**Tenant status, two lines only.** SMS or email to the contact on the report. No app and no account. The aim is to stop the “did anything happen?” call.
+
+- When the job is offered to a tradie: one line, with the `MM-` reference. Example: “We’ve sent your repair (MM-1042) to a plumber.”
+- When a tradie accepts: one line, with the reference and the tradie’s name. Example: “Parkes Plumbing has accepted your repair (MM-1042).”
+
+A decline does not get its own message. The next offer is the next one-line update. Longer tenant and owner letters stay in Phase 3.
+
+**Paste-ready PropertyMe summary.** One button on the job, labelled **Copy for PropertyMe**. It copies plain text: `MM` ref, property address, trade, urgency, description, a reference for the photo or voice note, the dispatched tradie, the quoted price, and the status. The button says it is a paste summary. It does not send anything and it does not log into PropertyMe. The copy-into-PropertyMe action already sketched in `portal.js` (`pmSheet`) is the ancestor; this is that paste, with the Phase 1 fields filled in.
+
+**Access notes on the offer.** The field from intake and the concierge is on the tradie’s response page, so a locked gate or a dog is not a surprise. Blank is allowed on the tenant page. On the concierge it is prompted before the offer goes out.
 
 ### Phase 1 done when
 
@@ -116,6 +132,9 @@ Override is allowed: a PM may pick a different verified tradie and must give a o
 - A new report of a known trade in a covered suburb is offered to a tier-1 tradie when one exists, otherwise to the broader verified pool, otherwise stops and explains.
 - That tradie can accept and enter a price, or decline, from the link. A decline offers the job to the next eligible tradie. The job shows the status and any price. After three asks the office is told, and can choose to continue.
 - A property manager can lodge the same report for a caller and always sees the next step, including “waiting on a price” or “accepted at $180”.
+- The tenant receives one SMS or email when the job is offered, and one when a tradie accepts, including the tradie’s name. They need no account.
+- The job has a Copy for PropertyMe button. The text includes the `MM` ref, address, trade, urgency, description, photo or voice-note reference, tradie, price, and status, and it is labelled as a paste, not a send.
+- Intake and the concierge both have an access-notes field. A blank one is prompted on the concierge, and the tradie’s offer page shows whatever was entered.
 - A second agency, using the same deploy, cannot see the first agency’s reports, properties, uploads or usage history.
 
 ## What already exists and stays
@@ -140,7 +159,7 @@ After the loop is real:
 - One trade list. Retire the duplicate in `suppliers_api.js` or `jobs_api.js`.
 - Outgoing-inspection queue as a first-class list, using the rules that already work.
 - Office overview for a principal: open, urgent, dispatched, unmatched. The safe / watch / risk chips can stay, fed by that office’s own numbers rather than a committed national config.
-- Replace “copy into PropertyMe” with a documented handoff (still a summary the PM can paste, until a real integration is agreed). Do not pretend the paste is a send.
+- A PropertyMe integration, if it is ever agreed. Phase 1 already has the paste button; this phase does not pretend that paste is a send.
 
 ## Phase 3 — Owners and the wider directory
 
@@ -148,7 +167,7 @@ Accept, decline, and the price on the job are Phase 1. What remains here:
 
 - Owner approval above the limit, which the lifecycle already models (`awaiting_owner`, `approved`, `declined`).
 - Tradie self-join remains reviewed. Approval can verify compliance; it does not mark the tradie preferred for any agency.
-- Tenant and owner messages that are copy-paste drafts today become real sends. Tradie offers already go out in Phase 1. Any later tradie contact still respects opt-out.
+- The longer tenant and owner letters that are copy-paste drafts today become real sends. The two one-line status texts are already Phase 1. Tradie offers already go out in Phase 1. Any later tradie contact still respects opt-out.
 
 ## Explicitly later
 
