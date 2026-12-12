@@ -15,16 +15,23 @@ function clean(value, max) {
   return text;
 }
 
-function asBytes(file) {
+function asBytes(file, max = 8 * 1024 * 1024) {
   if (!file) return new Uint8Array();
-  if (file.bytes instanceof Uint8Array) return file.bytes;
+  if (file.bytes instanceof Uint8Array) {
+    if (file.bytes.length > max) return null;
+    return file.bytes;
+  }
   if (typeof file.bytes_base64 === "string" && file.bytes_base64) {
+    if (file.bytes_base64.length > Math.ceil(max * 4 / 3) + 8) return null;
     const raw = atob(file.bytes_base64);
+    if (raw.length > max) return null;
     const out = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  return new Uint8Array(Math.min(file.size || 0, 32));
+  const claimed = Math.min(file.size || 0, 32);
+  if (claimed > max) return null;
+  return new Uint8Array(claimed);
 }
 
 function publicProperty(property) {
@@ -44,7 +51,7 @@ function publicReport(report) {
   return {
     wo: report.wo,
     token: report.token,
-    example: true,
+    example: report.example === true,
     agency_name: report.agency_name,
     office_name: report.office_name,
     office_id: report.office_id,
@@ -59,10 +66,9 @@ function publicReport(report) {
     triage: report.triage,
     p1: report.p1,
     trade: report.trade,
-    photos: report.photos || [],
-    voice: report.voice
-      ? { key: report.voice.key, name: report.voice.name, type: report.voice.type, transcript: report.voice.transcript || "" }
-      : null,
+    photo_count: (report.photos || []).length,
+    has_voice: !!report.voice,
+    voice_transcript: report.voice?.transcript || "",
     status: report.status,
     supplier_name: report.supplier_name,
     quoted_price: report.quoted_price,
@@ -72,7 +78,7 @@ function publicReport(report) {
   };
 }
 
-function publicDispatch(dispatch) {
+function staffDispatch(dispatch) {
   return {
     id: dispatch.id,
     tier: dispatch.tier,
@@ -91,6 +97,51 @@ function publicDispatch(dispatch) {
     responded_at: dispatch.responded_at,
     compliance_snapshot: dispatch.compliance_snapshot,
   };
+}
+
+function tenantDispatch(dispatch) {
+  if (!dispatch) return null;
+  return {
+    tier: dispatch.tier,
+    status: dispatch.status,
+    supplier: { name: dispatch.supplier_name },
+    reason: dispatch.reason,
+  };
+}
+
+/** What a tenant status link may return. No tradie token, file keys, or emergency-contact list. */
+export function forTenant(body) {
+  if (!body || typeof body !== "object") return body;
+  const next = { ...body };
+  if (next.report) {
+    const photos = next.report.photos;
+    const voice = next.report.voice;
+    const report = publicReport({
+      ...next.report,
+      photos: Array.isArray(photos) ? photos : next.report.photo_count ? Array.from({ length: next.report.photo_count }) : [],
+      voice: voice || (next.report.has_voice ? { transcript: next.report.voice_transcript || "" } : null),
+    });
+    delete report.token;
+    next.report = report;
+  }
+  if ("dispatch" in next) next.dispatch = next.dispatch ? tenantDispatch({
+    tier: next.dispatch.tier,
+    status: next.dispatch.status,
+    supplier_name: next.dispatch.supplier?.name || next.dispatch.supplier_name,
+    reason: next.dispatch.reason,
+  }) : null;
+  if (next.emergency) {
+    next.emergency = {
+      missing_emergency_contacts: !!next.emergency.missing_emergency_contacts,
+      after_hours_phone: next.emergency.after_hours_phone || null,
+      warning: next.emergency.warning || null,
+    };
+  }
+  if (next.urls) next.urls = { status: next.urls.status || null };
+  if (next.events) next.events = next.events.map(({ at, kind, summary }) => ({ at, kind, summary }));
+  if (next.notices) next.notices = next.notices.map((notice) => ({ body: notice.body, sent: notice.sent === true }));
+  delete next.alerts;
+  return next;
 }
 
 function tradieView(report, dispatch) {
@@ -229,6 +280,9 @@ export function createService({ store, secret, now = () => new Date(), origin = 
       if (clean(input?.website, 80)) return { ok: true, honeypot: true, report: null };
       const property = await store.getProperty(input?.property);
       if (!property) return { ok: false, status: 404, error: "This property link isn't valid." };
+      if (options.actor?.role === "pm" && (!options.actor.officeId || options.actor.officeId !== property.office_id)) {
+        return { ok: false, status: 404, error: "This property link isn't valid." };
+      }
       const urgency = String(input?.urgency || "");
       if (!URGENCY[urgency]) return { ok: false, status: 400, error: "Choose routine, urgent, or emergency." };
       const description = clean(input?.description, 2000);
@@ -253,19 +307,23 @@ export function createService({ store, secret, now = () => new Date(), origin = 
       const created = now().toISOString();
       const storedPhotos = [];
       for (const photo of checked.accepted) {
+        const bytes = asBytes(photo, 6 * 1024 * 1024);
+        if (!bytes) return { ok: false, status: 413, error: "A photo is over 6 MB. Choose a smaller one." };
         const key = `photos/${randomToken(12)}`;
-        await store.putFile({ key, report_id: wo, mime: String(photo.type || ""), name: photo.name || "photo", bytes: asBytes(photo) });
-        storedPhotos.push({ key, name: photo.name || "photo", type: photo.type, size: photo.size || asBytes(photo).length });
+        await store.putFile({ key, report_id: wo, mime: String(photo.type || ""), name: photo.name || "photo", bytes });
+        storedPhotos.push({ key, name: photo.name || "photo", type: photo.type, size: bytes.length });
       }
       let storedVoice = null;
       if (voice) {
+        const bytes = asBytes(voice, 8 * 1024 * 1024);
+        if (!bytes) return { ok: false, status: 413, error: "That recording is over 8 MB. Record a shorter note, or type what is wrong." };
         const key = `voice/${randomToken(12)}`;
-        await store.putFile({ key, report_id: wo, mime: String(voice.type || ""), name: voice.name || "voice-note", bytes: asBytes(voice) });
+        await store.putFile({ key, report_id: wo, mime: String(voice.type || ""), name: voice.name || "voice-note", bytes });
         storedVoice = {
           key,
           name: voice.name || "voice-note",
           type: voice.type,
-          size: voice.size || asBytes(voice).length,
+          size: bytes.length,
           transcript: clean(voice.transcript, 2000),
         };
       }
@@ -350,7 +408,7 @@ export function createService({ store, secret, now = () => new Date(), origin = 
         ok: true,
         status: 201,
         report: publicReport(fresh),
-        dispatch: offered.dispatch ? publicDispatch(offered.dispatch) : null,
+        dispatch: offered.dispatch ? staffDispatch(offered.dispatch) : null,
         emergency,
         notices: offered.tenantNotice ? [offered.tenantNotice] : [],
         propertyMeSummary: propertyMeSummary(fresh),
@@ -364,23 +422,24 @@ export function createService({ store, secret, now = () => new Date(), origin = 
     },
     async getJob(token) {
       const report = await store.getReport(token);
-      if (!report) return { ok: false, status: 404, error: "That report was not found." };
+      if (!report || report.token !== String(token || "")) return { ok: false, status: 404, error: "That report was not found." };
       const dispatch = report.dispatch_id ? await store.getDispatch(report.dispatch_id) : null;
       const office = await store.getOffice(report.office_id);
       const events = await store.listEvents(report.id);
       const afterHours = office?.after_hours_emergency_phone;
-      return {
+      return forTenant({
         ok: true,
         report: publicReport(report),
-        dispatch: dispatch ? publicDispatch(dispatch) : null,
+        dispatch: dispatch ? staffDispatch(dispatch) : null,
         emergency: report.p1
-          ? { after_hours_phone: afterHours?.enabled && afterHours.phone ? afterHours.phone : null, missing_emergency_contacts: !(office?.emergency_contacts || []).length }
+          ? { after_hours_phone: afterHours?.enabled && afterHours.phone ? afterHours.phone : null, missing_emergency_contacts: !(office?.emergency_contacts || []).length, alerts: [] }
           : null,
         propertyMeSummary: propertyMeSummary(report),
         retention: retentionPolicy(office),
-        events: events.map((event) => ({ at: event.at, kind: event.kind, summary: event.summary, data: event.data })),
+        events: events.map((event) => ({ at: event.at, kind: event.kind, summary: event.summary })),
         timeline: timelineFor(report, dispatch),
-      };
+        urls: { status: `${publicOrigin}/job?token=${encodeURIComponent(report.token)}` },
+      });
     },
     async getTradieJob(token) {
       const payload = await readPayload(token, secret);
@@ -468,7 +527,7 @@ export function createService({ store, secret, now = () => new Date(), origin = 
           ok: true,
           status: offered.dispatch ? "fallback" : "escalated",
           report: publicReport(fresh),
-          dispatch: offered.dispatch ? publicDispatch(offered.dispatch) : null,
+          dispatch: offered.dispatch ? staffDispatch(offered.dispatch) : null,
           quoteCap: offered.decision.quoteCap,
           notice: offered.tenantNotice,
         };
@@ -501,9 +560,12 @@ export function createService({ store, secret, now = () => new Date(), origin = 
       const office = report ? await store.getOffice(report.office_id) : null;
       return buildJobPack(store, report, actor, retentionPolicy(office));
     },
-    async dispatchHeld(reportId, { supplierId } = {}) {
+    async dispatchHeld(reportId, { supplierId, actor } = {}) {
       const report = await store.getReport(reportId);
       if (!report) return { ok: false, status: 404, error: "That report was not found." };
+      if (actor?.role === "pm" && (!actor.officeId || actor.officeId !== report.office_id)) {
+        return { ok: false, status: 404, error: "That report was not found." };
+      }
       if (report.status === "accepted") return { ok: false, status: 409, error: "This job has already been accepted." };
       const previous = await store.listDispatches(report.id);
       const exclude = previous.map((row) => row.supplier_id);
@@ -521,15 +583,26 @@ export function createService({ store, secret, now = () => new Date(), origin = 
         return { ok: false, status: 409, error: offered.decision?.reason || "That contractor cannot be dispatched until they are platform-verified or verified by your agency." };
       }
       const fresh = await store.getReport(report.id);
-      return { ok: true, report: publicReport(fresh), dispatch: publicDispatch(offered.dispatch), propertyMeSummary: propertyMeSummary(fresh) };
+      return { ok: true, report: publicReport(fresh), dispatch: staffDispatch(offered.dispatch), propertyMeSummary: propertyMeSummary(fresh) };
     },
     async fileForToken(key, token) {
       const payload = await readPayload(token, secret);
-      const report = payload?.r ? await store.getReport(payload.r) : await store.getReport(token);
-      if (!report) return null;
+      if (!payload?.r || !payload?.d) return null;
+      const dispatch = await store.getDispatch(payload.d);
+      const report = dispatch ? await store.getReport(dispatch.report_id) : null;
+      if (!dispatch || !report || payload.s !== dispatch.supplier_id || payload.r !== report.id) return null;
       const owned = (report.photos || []).some((photo) => photo.key === key) || report.voice?.key === key;
       if (!owned) return null;
       return store.getFile(key);
+    },
+    async issueSuburbToken(contractorId) {
+      const exp = Math.floor(now().getTime() / 1000) + 60 * 60 * 24;
+      return signPayload({ c: contractorId, exp }, secret);
+    },
+    async contractorFromSuburbToken(token) {
+      const payload = await readPayload(token, secret);
+      if (!payload?.c || !payload.exp || payload.exp < Math.floor(now().getTime() / 1000)) return null;
+      return payload.c;
     },
     directory,
   };

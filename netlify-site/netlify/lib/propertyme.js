@@ -6,8 +6,8 @@ function money(value) {
 }
 
 export function propertyMeSummary(job) {
-  const photos = Array.isArray(job.photos) ? job.photos.length : 0;
-  const voice = job.voice ? "Voice note attached" : "No voice note";
+  const photos = Array.isArray(job.photos) ? job.photos.length : Number(job.photo_count) || 0;
+  const voice = job.voice || job.has_voice ? "Voice note attached" : "No voice note";
   return [
     `Maintenance job ${job.wo}`,
     `Property: ${job.address || ""}`,

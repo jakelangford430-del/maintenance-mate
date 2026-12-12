@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -12,7 +13,7 @@ const origin = `http://127.0.0.1:${port}`;
 const store = createMemoryStore();
 const service = createService({
   store,
-  secret: process.env.INTAKE_TOKEN_SECRET || "example-intake-secret",
+  secret: process.env.INTAKE_TOKEN_SECRET || randomBytes(24).toString("hex"),
   origin,
 });
 const sample = JSON.parse(await readFile(new URL("./fixtures/julia-v1.2.0.sample.json", import.meta.url), "utf8"));
@@ -37,6 +38,14 @@ const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, origin);
+  if (url.pathname === "/api/me") {
+    res.writeHead(401, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: "Sign in to continue." }));
+    return;
+  }
+  if (url.pathname === "/favicon.ico") {
+    res.writeHead(302, { location: "/assets/brand/favicon.svg" }).end();
+    return;
+  }
   if (isPublicAsset(url.pathname) || url.pathname.startsWith("/assets/")) {
     const file = normalize(join(root, url.pathname));
     if (!file.startsWith(root)) {

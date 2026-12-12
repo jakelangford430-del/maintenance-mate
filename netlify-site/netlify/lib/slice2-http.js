@@ -1,3 +1,4 @@
+import { clientIp, rateLimit } from "./rate-limit.js";
 import { TRADE_LABELS } from "./trades.js";
 import { composeAccessNotes, missingAccessPrompts } from "./access-notes.js";
 import { deskDocument } from "./pages.js";
@@ -25,7 +26,7 @@ async function agencyGuard(actor, service, requested) {
     const office = await service.officeConfig(actor.officeId);
     orgId = office?.agency_id || null;
   }
-  if (actor.role === "admin") return { ok: true, orgId: requested || orgId || "agency_example" };
+  if (actor.role === "admin" || actor.role === "staff") return { ok: true, orgId: requested || orgId || "agency_example" };
   if (actor.role === "pm" && orgId && (!requested || requested === orgId)) return { ok: true, orgId };
   return { ok: false, status: 403, error: "That agency is outside your office." };
 }
@@ -48,7 +49,7 @@ export function demoStaff(request, { fallback = false } = {}) {
   return { role: "pm", name: "Example Manager", officeId, agencyId: officeId.startsWith("office_") ? "agency_example" : null };
 }
 
-export async function handleSlice2(request, { service, actor, allowDemo = false }) {
+export async function handleSlice2(request, { service, actor, allowDemo = false, ip = null }) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const staff = actor || (allowDemo ? demoStaff(request, { fallback: true }) : null);
@@ -58,6 +59,8 @@ export async function handleSlice2(request, { service, actor, allowDemo = false 
   if (staff && PAGES.has(path) && request.method === "GET") return html(deskDocument(path.slice(1)));
 
   if (path === "/api/register" && request.method === "POST") {
+    const hit = rateLimit({ key: `register:${clientIp(request, ip)}`, limit: 5, windowMs: 60 * 60 * 1000 });
+    if (!hit.ok) return json({ error: "Too many registrations. Try again in an hour." }, 429);
     const type = request.headers.get("content-type") || "";
     let body = null;
     if (type.includes("application/json")) body = await readJson(request);
@@ -88,13 +91,15 @@ export async function handleSlice2(request, { service, actor, allowDemo = false 
     if (!body) return json({ error: "Send the registration as a form or JSON." }, 400);
     const result = await service.directory.registerContractor(body);
     if (!result.ok) return json({ error: result.error }, result.status || 400);
-    return json(result, result.honeypot ? 200 : 201);
+    const suburb_token = result.contractor?.id ? await service.issueSuburbToken(result.contractor.id) : null;
+    return json({ ...result, suburb_token }, result.honeypot ? 200 : 201);
   }
 
   if (path === "/api/register/suburbs" && request.method === "POST") {
     const body = await readJson(request);
-    if (!body?.contractor_id) return json({ error: "Choose the registration." }, 400);
-    const result = await service.directory.addSuburbs(body.contractor_id, body.suburbs || []);
+    const contractorId = await service.contractorFromSuburbToken(body?.suburb_token);
+    if (!contractorId) return json({ error: "That registration link has expired. Register again." }, 403);
+    const result = await service.directory.addSuburbs(contractorId, body.suburbs || []);
     return json(result.ok ? result : { error: result.error }, result.ok ? 200 : result.status);
   }
 
@@ -188,7 +193,7 @@ export async function handleSlice2(request, { service, actor, allowDemo = false 
     }
     if (!body) return json({ error: "Send the job as a form or JSON." }, 400);
     if (body.access) body.access_notes = composeAccessNotes(body.access, body.access_notes);
-    const result = await service.submit(body, { dispatch: false });
+    const result = await service.submit(body, { dispatch: false, actor: staff });
     if (!result.ok) return json({ error: result.error }, result.status || 400);
     return json({ ...result, missing_access: missingAccessPrompts(body.access_notes, body.access || {}) }, 201);
   }
@@ -196,7 +201,7 @@ export async function handleSlice2(request, { service, actor, allowDemo = false 
   if (path === "/api/concierge/dispatch" && request.method === "POST") {
     const body = await readJson(request);
     if (!body?.ref) return json({ error: "Choose the job." }, 400);
-    const result = await service.dispatchHeld(body.ref, { supplierId: body.supplier_id || null });
+    const result = await service.dispatchHeld(body.ref, { supplierId: body.supplier_id || null, actor: staff });
     return json(result.ok ? result : { error: result.error }, result.ok ? 200 : result.status);
   }
 

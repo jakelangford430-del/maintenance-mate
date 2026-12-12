@@ -1,6 +1,8 @@
 import { intakeDocument, qrDocument, respondDocument, statusDocument } from "./pages.js";
 import { qrSvg } from "./qr.js";
+import { clientIp, rateLimit } from "./rate-limit.js";
 import { canDownloadJobPack } from "./scope.js";
+import { forTenant } from "./service.js";
 import { handleSlice2 } from "./slice2-http.js";
 import { contactDocument, homeDocument, privacyDocument, termsDocument } from "./home.js";
 
@@ -70,8 +72,14 @@ export function propertyTokenFromPath(pathname, searchParams) {
   return searchParams.get("property") || "";
 }
 
-export async function handlePublic(request, { service, origin, allowDemoOffice = false, actor = null }) {
-  const early = await handleSlice2(request, { service, actor, allowDemo: allowDemoOffice });
+function limited(request, ip, key, limit) {
+  const hit = rateLimit({ key: `${key}:${clientIp(request, ip)}`, limit, windowMs: 60 * 60 * 1000 });
+  if (hit.ok) return null;
+  return json({ error: "Too many requests. Try again in an hour." }, 429, { "retry-after": String(hit.retryAfter) });
+}
+
+export async function handlePublic(request, { service, origin, allowDemoOffice = false, actor = null, ip = null }) {
+  const early = await handleSlice2(request, { service, actor, allowDemo: allowDemoOffice, ip });
   if (early) return early;
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -106,27 +114,36 @@ export async function handlePublic(request, { service, origin, allowDemoOffice =
     return json({ url: link, svg, label: property.property.label, address: property.property.address });
   }
   if (path === "/api/intake/file" && request.method === "GET") {
+    const blocked = limited(request, ip, "file", 120);
+    if (blocked) return blocked;
     const file = await service.fileForToken(url.searchParams.get("key") || "", url.searchParams.get("token") || "");
     if (!file) return json({ error: "That file was not found." }, 404);
     return new Response(file.bytes, { headers: { "content-type": file.mime || "application/octet-stream", "cache-control": "private, no-store" } });
   }
   if (path === "/api/intake" && request.method === "POST") {
+    const blocked = limited(request, ip, "intake", 8);
+    if (blocked) return blocked;
     const body = await readBody(request);
     if (!body) return json({ error: "Send the report as a form or JSON." }, 400);
     if (!body.property) body.property = url.searchParams.get("property") || "";
     const result = await service.submit(body);
     if (!result.ok) return json({ error: result.error }, result.status || 400);
-    return json(result, result.honeypot ? 200 : 201);
+    return json(forTenant(result), result.honeypot ? 200 : 201);
   }
   if (path === "/api/respond" && request.method === "GET") {
     const result = await service.getTradieJob(url.searchParams.get("token") || "");
     return json(result.ok ? result : { error: result.error }, result.ok ? 200 : result.status);
   }
   if (path === "/api/respond" && request.method === "POST") {
+    const blocked = limited(request, ip, "respond", 30);
+    if (blocked) return blocked;
     const body = await readBody(request);
     if (!body) return json({ error: "Send the response as JSON." }, 400);
     const result = await service.respond(url.searchParams.get("token") || body.token || "", body);
-    return json(result.ok ? result : { error: result.error }, result.ok ? 200 : result.status);
+    if (!result.ok) return json({ error: result.error }, result.status);
+    const safe = forTenant(result);
+    safe.dispatch = null;
+    return json(safe);
   }
   if (path === "/api/job" && request.method === "GET") {
     const result = await service.getJob(url.searchParams.get("token") || "");

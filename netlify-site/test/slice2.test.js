@@ -206,6 +206,12 @@ test("self-registration stays pending, skips auto-dispatch, and notifies only ov
   });
   assert.deepEqual(fremantle.notified_agencies, ["agency_coast"]);
   const added = await service.directory.addSuburbs(fremantle.contractor.id, ["South Fremantle", "Fremantle"]);
+  const blocked = await handlePublic(new Request("http://example.test/api/register/suburbs", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ contractor_id: fremantle.contractor.id, suburbs: ["Perth"] }),
+  }), { service, origin: "http://example.test" });
+  assert.equal(blocked.status, 403);
   assert.equal(added.ok, true);
   assert.deepEqual(added.suburbs, ["Fremantle", "South Fremantle"]);
 });

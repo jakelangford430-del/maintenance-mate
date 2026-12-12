@@ -4,7 +4,7 @@ import { getDatabase } from "@netlify/database";
 import { PEOPLE } from "../lib/people.js";
 import { JOBS } from "../lib/jobs_index.js";
 import { isPublicFlagOn } from "../lib/flags.js";
-import { actorFromUser, guardApi, pmBlockedPage } from "../lib/access.js";
+import { actorFromUser, guardApi, isPortalAdmin, pmBlockedPage } from "../lib/access.js";
 import { jobVisibleToPm } from "../lib/scope.js";
 import { getSliceService } from "../lib/runtime.js";
 import { handleAuthedSlice, handlePublic, isPublicAsset, isPublicPath } from "../lib/public-http.js";
@@ -242,16 +242,18 @@ const page = (msg = "", person = "", open = "", next = "", status = 401) => {
   const err0 = msg ? `<div class="e" role="alert">${escH(msg)}</div>` : "";
   const err = err0, on = open || (person && pm ? "pmf" : pm ? "pick" : "emf"), H = (id) => (on === id ? "" : " hidden"), E = (id) => (on === id ? err : "");
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml"><title>Sign in · Maintenance Mate</title>
-<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F7F3F1;font:16px/1.5 Inter,system-ui,sans-serif;color:#1A1B26;padding:20px 0}
-.card{background:#FFFCFB;padding:36px;border-radius:20px;box-shadow:0 20px 50px rgba(23,25,39,.12);width:min(400px,92vw);display:grid;gap:14px}.card[hidden]{display:none}
-h1{font:400 2rem Georgia,serif;margin:0 0 4px}.cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8A5240}input{width:100%;padding:12px 14px;border:1px solid #ddd;border-radius:10px;font:inherit;background:#fff}
-button{padding:12px;border:0;border-radius:999px;background:#171927;color:#fff;font:inherit;cursor:pointer}.e{color:#9E2626;font-size:14px}.lk{font-size:14px;color:#8A5240;background:none;padding:0;text-align:left;border-radius:0;cursor:pointer;text-decoration:underline}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Manrope:wght@400..800&display=swap">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#EEF1FA;font:16px/1.5 Manrope,system-ui,sans-serif;color:#0F1B3D;padding:24px 16px}
+.card{background:#fff;padding:32px;border-radius:20px;box-shadow:0 1px 2px rgba(15,27,61,.05),0 18px 40px -16px rgba(15,27,61,.28);width:min(420px,92vw);display:grid;gap:14px}.card[hidden]{display:none}
+h1{font:700 2rem/1.15 "Bricolage Grotesque",Manrope,system-ui,sans-serif;letter-spacing:-.02em;margin:0}.cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#A83A12;font-weight:800}input{width:100%;min-height:48px;padding:12px 14px;border:1px solid rgba(15,27,61,.14);border-radius:10px;font:inherit;background:#fff}
+input:focus-visible,button:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #FF6B3D}
+button{min-height:48px;padding:12px;border:0;border-radius:999px;background:#FF6B3D;color:#0F1B3D;font:700 16px/1 Manrope,system-ui,sans-serif;cursor:pointer}.e{color:#A83A12;font-size:14px;font-weight:700}.lk{font-size:14px;color:#A83A12;background:none;padding:0;text-align:left;border-radius:0;cursor:pointer;text-decoration:underline;min-height:0}
 .pl{list-style:none;margin:0;padding:0;max-height:min(46vh,380px);overflow:auto;border:1px solid #eee;border-radius:12px}.pl li[hidden]{display:none}.pl button{width:100%;display:flex;justify-content:space-between;gap:10px;background:none;color:inherit;border-radius:0;padding:13px 14px;text-align:left;border-bottom:1px solid #f0ebe8;min-height:48px}
 .pl button:hover,.pl button:focus{background:#F7F3F1;outline:none}.pl small{color:#7a7a85;white-space:nowrap}.who{font-weight:600}.muted{color:#6b6b76;font-size:14px;margin:0}
 .mm-lockup{grid-column:1;display:flex;align-items:center;justify-content:center;gap:11px;margin:0 0 18px;font:600 19px/1 'Bricolage Grotesque',Manrope,system-ui,sans-serif;letter-spacing:-.025em;color:#0F1B3D}.mm-lockup b{font-weight:800}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Manrope:wght@400..800&display=swap"></head><body>
 <div class="mm-lockup"><img src="/assets/brand/favicon.svg" width="38" height="38" alt=""><span>Maintenance <b>Mate</b></span></div>
-${pm ? `<div class="card" id="pick"${H("pick")}><div class="cap">Maintenance Mate · PM workspace</div><h1>Who are you?</h1><p class="muted">Matt @ Maintenance Mate: AI maintenance knowledge for your portfolio</p>${E("pick")}<input id="pq" type="search" placeholder="Search your name" aria-label="Search your name" autocomplete="off">
+${pm ? `<div class="card" id="pick"${H("pick")}><div class="cap">Maintenance Mate · PM workspace</div><h1>Who are you?</h1><p class="muted">Choose your name, then enter the office PIN.</p>${E("pick")}<input id="pq" type="search" placeholder="Search your name" aria-label="Search your name" autocomplete="off">
 <ul class="pl">${PEOPLE.map((p) => `<li><button type="button" data-p="${escH(p.name)}"><span>${escH(p.name)}</span><small>${escH(p.office)}</small></button></li>`).join("")}</ul>
 <button type="button" class="lk" data-show="adm">Admin sign-in</button></div>
 <form class="card" method="post" action="/login" id="pmf"${H("pmf")}><input type="hidden" name="next" value="${escH(next)}"><input type="hidden" name="mode" value="pm"><input type="hidden" name="person" id="pp" value="${escH(person)}"><div class="cap">Maintenance Mate · PM workspace</div><h1>Enter the PM PIN</h1>
@@ -284,10 +286,11 @@ async function pmScope(user) {
 
 export default async (req, context) => {
   const url = new URL(req.url);
+  if (url.pathname === "/favicon.ico") return new Response(null, { status: 302, headers: { location: "/assets/brand/favicon.svg" } });
   if (isPublicAsset(url.pathname)) return context.next();
   if (isPublicPath(url.pathname)) {
     const service = await getSliceService(url.origin, env("INTAKE_TOKEN_SECRET") || env("SESSION_SECRET"));
-    const pub = await handlePublic(req, { service, origin: url.origin });
+    const pub = await handlePublic(req, { service, origin: url.origin, ip: context?.ip });
     if (pub) return pub;
   }
   if (!env("SESSION_SECRET") || !env("PORTAL_USERS")) return new Response("Portal not configured", { status: 503 });
@@ -332,22 +335,21 @@ export default async (req, context) => {
     } else if (pmBlockedPage(url.pathname)) {
       return new Response(null, { status: 302, headers: { location: "/pm.html?pm=" + encodeURIComponent(pmn) } });
     }
-    if (p === "/pm.html" && url.searchParams.get("pm") !== pmn) return new Response(null, { status: 302, headers: { location: "/pm.html?pm=" + encodeURIComponent(pmn) } });
+    if (url.pathname === "/pm.html" && url.searchParams.get("pm") !== pmn) return new Response(null, { status: 302, headers: { location: "/pm.html?pm=" + encodeURIComponent(pmn) } });
   }
-  if (url.pathname === "/api/me") { // admin = PIN session, or listed in PORTAL_ADMINS (unset: every password user, as today)
-    const A = String(env("PORTAL_ADMINS") || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-    return json({ admin: user === "pin" || !A.length || A.includes(user), via: user === "pin" ? "pin" : "password", person: user === "pin" ? null : user });
+  if (url.pathname === "/api/me") {
+    return json({ admin: isPortalAdmin(user, env("PORTAL_ADMINS")), via: user === "pin" ? "pin" : "password", person: user === "pin" ? null : user });
   }
   {
     const service = await getSliceService(url.origin, env("INTAKE_TOKEN_SECRET") || env("SESSION_SECRET"));
-    const slice = await handleAuthedSlice(req, actorFromUser(user, PEOPLE), service);
+    const slice = await handleAuthedSlice(req, actorFromUser(user, PEOPLE, { admin: isPortalAdmin(user, env("PORTAL_ADMINS")) }), service);
     if (slice) return slice;
   }
   if (url.pathname === "/api/archive") return archiveApi(req, user);
   if (url.pathname === "/api/vacate") return vacateApi(req, user);
   if (url.pathname === "/api/email-log") return emailLogApi(req, user);
   if (url.pathname === "/api/contacts") return contactsApi(req, user);
-  { const A = String(env("PORTAL_ADMINS") || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean), admin = pmn === null && (user === "pin" || !A.length || A.includes(user)), who = pmn !== null ? pmn : user;
+  { const admin = pmn === null && isPortalAdmin(user, env("PORTAL_ADMINS")), who = pmn !== null ? pmn : user;
     if (url.pathname === "/api/join-review") return SUP_API.joinReviewApi(req, who, admin);
     if (url.pathname === "/api/optouts") return SUP_API.optoutsApi(req, who, admin);
     if (url.pathname === "/api/reach") return SUP_API.reachApi(req, who, (id) => pmOwns(user, [id]), await pmScope(user)); }

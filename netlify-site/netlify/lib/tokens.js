@@ -38,12 +38,14 @@ export function randomToken(bytes = 18) {
 }
 
 export async function signPayload(payload, secret) {
+  if (!secret) throw new Error("Missing INTAKE_TOKEN_SECRET");
   const body = bytesToB64url(new TextEncoder().encode(JSON.stringify(payload)));
   const sig = await hmac(body, secret);
   return `${body}.${sig}`;
 }
 
 export async function readPayload(token, secret) {
+  if (!secret) return null;
   const [body, sig] = String(token || "").split(".");
   if (!body || !sig) return null;
   const expected = await hmac(body, secret);

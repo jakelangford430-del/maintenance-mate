@@ -96,6 +96,24 @@ test("the edge function serves / publicly, keeps /desk behind sign-in, and sends
   assert.equal(failed.status, 401);
   assert.match(await failed.text(), /name="next" value="\/desk"/);
   for (const path of ["/register", "/qr", "/report", "/p/example-mandurah-oak"]) assert.equal((await run(path)).status, 200, path);
+  process.env.PORTAL_PM_PIN_HASH = "pbkdf2$1$c2FsdA$aGFzaA";
+  process.env.PORTAL_ADMINS = "";
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const sign = async (user) => {
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(process.env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${user}|${exp}`))))).replace(/=+$/, "");
+    return `pp_session=${encodeURIComponent(`${user}|${exp}|${sig}`)}`;
+  };
+  const pm = await sign("pm:Sample Manager");
+  const workspace = await run("/pm.html", { headers: { cookie: pm } });
+  assert.equal(workspace.status, 302);
+  assert.match(workspace.headers.get("location") || "", /pm=Sample(%20|\+)Manager/);
+  assert.equal((await run("/api/join-review", { headers: { cookie: pm } })).status, 403);
+  assert.equal((await run("/directory.html", { headers: { cookie: pm } })).status, 200);
+  const staff = await sign("staff@example.test");
+  assert.equal((await (await run("/api/me", { headers: { cookie: staff } })).json()).admin, false);
+  process.env.PORTAL_ADMINS = "staff@example.test";
+  assert.equal((await (await run("/api/me", { headers: { cookie: staff } })).json()).admin, true);
 });
 
 test("the edge bundle only imports from inside netlify-site and the browser trade list matches the canonical one", () => {

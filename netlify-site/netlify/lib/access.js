@@ -39,14 +39,23 @@ export function pmBlockedPage(pathname) {
   return pathname === "/" || pathname === "/login" || (pathname.endsWith(".html") && !PM_PAGES.includes(pathname));
 }
 
-export function actorFromUser(user, people = []) {
+/** Admin is the PIN session, or an email listed in PORTAL_ADMINS. An empty list grants nothing. */
+export function isPortalAdmin(user, adminsEnv) {
+  if (user === "pin") return true;
+  const email = String(user || "").trim().toLowerCase();
+  if (!email || email.startsWith("pm:")) return false;
+  const list = String(adminsEnv || "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
+  return list.includes(email);
+}
+
+export function actorFromUser(user, people = [], { admin = false } = {}) {
   const name = String(user || "");
   if (!name) return null;
   if (name.startsWith("pm:")) {
     const person = people.find((row) => row.name === name.slice(3));
     return { role: "pm", name: name.slice(3), officeId: officeIdFromName(person?.office), officeName: person?.office || null };
   }
-  return { role: "admin", name, officeId: null, officeName: null };
+  return { role: admin ? "admin" : "staff", name, officeId: null, officeName: null };
 }
 
 export function guardApi({ pathname, role }) {

@@ -9,6 +9,7 @@ function page({ title, view }) {
   <meta name="robots" content="noindex">
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
   <title>${title}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Manrope:wght@400..800&family=JetBrains+Mono:wght@500..700&display=swap">
   <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/intake.css">
 </head>
@@ -55,6 +56,7 @@ export function deskDocument(view) {
   <meta name="robots" content="noindex">
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
   <title>${title} · Maintenance Mate</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Manrope:wght@400..800&family=JetBrains+Mono:wght@500..700&display=swap">
   <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/intake.css">
   <link rel="stylesheet" href="/assets/desk.css">

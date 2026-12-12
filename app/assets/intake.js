@@ -7,8 +7,22 @@ function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 }
 
-function shell(inner) {
-  app.innerHTML = `<header class="top"><div class="top-row"><img class="brand-mark" src="/assets/brand/favicon.svg" alt="" width="40" height="40"><div><p class="secure">Secure property link</p><p class="brand"><span>Maintenance <b>Mate</b></span></p></div></div></header><main class="wrap">${inner}</main>`;
+const STATUS_LABEL = {
+  received: "Received",
+  dispatched: "Sent to a tradie",
+  accepted: "Accepted",
+  escalated: "With your property manager",
+};
+
+function shell(inner, eyebrow = "Secure property link") {
+  app.innerHTML = `<header class="top"><div class="top-row"><img class="brand-mark" src="/assets/brand/favicon.svg" alt="" width="40" height="40"><div><p class="secure">${esc(eyebrow)}</p><p class="brand"><span>Maintenance <b>Mate</b></span></p></div></div></header><main class="wrap">${inner}</main>`;
+}
+
+async function officeUser() {
+  const res = await fetch("/api/me", { credentials: "same-origin" }).catch(() => null);
+  if (!res?.ok) return null;
+  const body = await res.json().catch(() => null);
+  return body?.person ? body : null;
 }
 
 function propertyToken() {
@@ -63,24 +77,19 @@ async function renderIntake() {
       </div>
       <input type="hidden" name="urgency" value="routine">
       <p class="kicker">Tell us in any way you like</p>
-      <div class="choices">
-        <button type="button" class="choice on" data-mode="type">Type</button>
-        <button type="button" class="choice" data-mode="photo">Photo</button>
-        <button type="button" class="choice" data-mode="voice">Voice</button>
-      </div>
       <label class="field" id="type-box">Description<textarea name="description" maxlength="2000" placeholder="The kitchen tap is leaking"></textarea></label>
-      <div id="photo-box" class="hidden">
-        <label class="field">Photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple></label>
+      <div id="photo-box">
+        <label class="field">Photos, up to 6<input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></label>
         <div class="previews" id="thumbs"></div>
       </div>
-      <div id="voice-box" class="hidden">
+      <div id="voice-box">
         <div class="voice-row">
-          <button type="button" class="ghost" id="rec">Record</button>
+          <button type="button" class="ghost inline" id="rec">Record a voice note</button>
           <span class="muted" id="rec-state">Or attach a recording if the mic isn’t available.</span>
         </div>
         <audio id="play" controls class="hidden"></audio>
-        <label class="field">Attach a recording<input name="voice" type="file" accept="audio/*"></label>
-        <label class="field">Editable note from the recording<textarea name="transcript" maxlength="2000" placeholder="You can type this if the browser can’t transcribe"></textarea></label>
+        <label class="field">Attach a recording<input name="voice" type="file" accept="audio/*,video/webm"></label>
+        <label class="field">What you said, if you want to edit it<textarea name="transcript" maxlength="2000" placeholder="You can type this if the browser can’t transcribe"></textarea></label>
       </div>
       <label class="field">Access notes<input name="access_notes" type="text" maxlength="500" placeholder="Gate code, pets, parking, best time to call"></label>
       <label class="field">Where in the property?<input name="location" type="text" maxlength="120" placeholder="Kitchen, main bathroom"></label>
@@ -97,19 +106,15 @@ async function renderIntake() {
     button.onclick = () => {
       urgency = button.dataset.urg;
       form.urgency.value = urgency;
-      form.querySelectorAll("[data-urg]").forEach((item) => item.classList.toggle("on", item === button));
+      form.querySelectorAll("[data-urg]").forEach((item) => {
+        const on = item === button;
+        item.classList.toggle("on", on);
+        item.setAttribute("aria-pressed", on ? "true" : "false");
+      });
       $("#safety").classList.toggle("hot", urgency === "emergency");
     };
   });
-  form.querySelectorAll("[data-mode]").forEach((button) => {
-    button.onclick = () => {
-      form.querySelectorAll("[data-mode]").forEach((item) => item.classList.toggle("on", item === button));
-      $("#type-box").classList.toggle("hidden", false);
-      $("#photo-box").classList.toggle("hidden", button.dataset.mode === "type" && !photos.length);
-      $("#voice-box").classList.toggle("hidden", button.dataset.mode !== "voice");
-      if (button.dataset.mode === "photo") $("#photo-box").classList.remove("hidden");
-    };
-  });
+  form.querySelector("[data-urg].on")?.setAttribute("aria-pressed", "true");
   form.photos.onchange = () => {
     const incoming = [...form.photos.files];
     const bad = incoming.find((file) => file.size > 6 * 1024 * 1024 || !/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type));
@@ -124,8 +129,7 @@ async function renderIntake() {
     form.photos.value = "";
   };
   function paintPhotos() {
-    $("#thumbs").innerHTML = photos.map((file, index) => `<figure><img alt="" src="${URL.createObjectURL(file)}"><button type="button" data-rm="${index}">Remove</button></figure>`).join("");
-    if (photos.length) $("#photo-box").classList.remove("hidden");
+    $("#thumbs").innerHTML = photos.map((file, index) => `<figure><img alt="${esc(file.name)}" src="${URL.createObjectURL(file)}"><button type="button" data-rm="${index}">Remove</button></figure>`).join("");
   }
   $("#thumbs").onclick = (event) => {
     const button = event.target.closest("[data-rm]");
@@ -181,6 +185,13 @@ async function renderIntake() {
     button.disabled = true;
     button.textContent = "Sending…";
     $("#err").textContent = "";
+    const voiceFile = recording || (form.voice.files && form.voice.files[0]);
+    if (!form.description.value.trim() && !photos.length && !voiceFile) {
+      $("#err").textContent = "Add a photo, a voice note, or a short description.";
+      button.disabled = false;
+      button.textContent = "Send report";
+      return;
+    }
     const body = new FormData();
     body.set("property", property.slug);
     body.set("urgency", urgency);
@@ -190,8 +201,7 @@ async function renderIntake() {
     body.set("transcript", form.transcript.value);
     body.set("website", form.website.value);
     photos.forEach((file) => body.append("photos", file));
-    const voice = recording || (form.voice.files && form.voice.files[0]);
-    if (voice) body.set("voice", voice);
+    if (voiceFile) body.set("voice", voiceFile);
     const sent = await fetch("/api/intake", { method: "POST", body });
     const result = await sent.json().catch(() => ({}));
     if (!sent.ok) {
@@ -204,34 +214,34 @@ async function renderIntake() {
   };
 }
 
-function renderDone(result) {
+async function renderDone(result) {
   const report = result.report;
   const supplier = result.dispatch?.supplier?.name;
   const phone = result.emergency?.after_hours_phone;
   const missing = result.emergency?.missing_emergency_contacts;
+  const staff = await officeUser();
   shell(`<section class="card">
     <img src="/assets/brand/matt-cheer.svg" alt="" width="84" height="84">
     <p class="kicker">${esc(report.agency_name)}</p>
     <h1>We’ve got it</h1>
     <p class="ref">${esc(report.wo)}</p>
-    <p>${supplier ? `Matched with <b>${esc(supplier)}</b>.` : "No verified tradie is available yet. The office has the report."}</p>
-    ${phone ? `<div class="banner hot"><b>After-hours line</b>${esc(phone)}</div>` : ""}
+    <p>${supplier ? `Matched with <b>${esc(supplier)}</b>. They’ll accept or decline from their own link.` : "No verified tradie is available yet. The office has the report."}</p>
+    ${phone ? `<div class="banner hot"><b>After-hours line</b><p>${esc(phone)}</p></div>` : ""}
     ${missing ? `<p class="err">The office has no after-hours contacts on file. The report was still lodged.</p>` : ""}
     <ol class="timeline">${(result.timeline || []).map((step) => `<li><i class="dot"></i><div><b>${esc(step.title)}</b><div class="muted">${esc(step.detail)}</div></div></li>`).join("")}</ol>
-    <button class="ghost" id="copy" type="button">Copy summary for PropertyMe</button>
-    <p class="muted">This is a paste summary. Nothing is sent to PropertyMe.</p>
-    ${retentionNote(result.retention)}
-    <p class="muted"><a href="${esc(result.urls.status)}">Open the status page</a></p>
+    ${staff ? `<button class="ghost" id="copy" type="button">Copy summary for PropertyMe</button><p class="muted">This is a paste summary. Nothing is sent to PropertyMe.</p>${retentionNote(result.retention)}` : `<p class="muted">That’s all you need to do. The office has the report.</p>`}
+    <p class="muted"><a href="${esc(result.urls?.status)}">Open the status page</a></p>
   </section>`);
-  $("#copy").onclick = () => copyText(result.propertyMeSummary, $("#copy"));
+  if (staff && $("#copy")) $("#copy").onclick = () => copyText(result.propertyMeSummary, $("#copy"));
 }
 
 async function renderRespond() {
   const token = params.get("token") || "";
+  shell(`<section class="card"><p class="kicker">Loading the job</p><h1>One moment</h1></section>`, "Tradie response");
   const res = await fetch(`/api/respond?token=${encodeURIComponent(token)}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    shell(`<section class="card"><h1>This link isn’t valid</h1><p>${esc(data.error || "")}</p></section>`);
+    shell(`<section class="card"><h1>This link isn’t valid</h1><p>${esc(data.error || "")}</p></section>`, "Tradie response");
     return;
   }
   const job = data.job;
@@ -244,7 +254,7 @@ async function renderRespond() {
     <p>${esc(job.address)}</p>
     <p>${esc(job.description || job.voice_transcript || "No typed description.")}</p>
     ${job.voice_transcript ? `<p class="muted">Transcript: ${esc(job.voice_transcript)}</p>` : ""}
-    ${job.access_notes ? `<div class="banner"><b>Access</b>${esc(job.access_notes)}</div>` : ""}
+    ${job.access_notes ? `<div class="banner"><b>Access</b><p>${esc(job.access_notes)}</p></div>` : ""}
     <div class="previews">${(job.photos || []).map((photo) => `<figure><img alt="${esc(photo.name)}" src="${file(photo.key)}"></figure>`).join("")}</div>
     ${job.voice ? `<audio controls src="${file(job.voice.key)}"></audio>` : ""}
     <p class="err" id="err" role="alert"></p>
@@ -256,9 +266,9 @@ async function renderRespond() {
     </form>
     <form id="decline">
       <label class="field">Decline reason<input name="decline_reason" type="text" maxlength="300" placeholder="Optional"></label>
-      <button class="ghost" type="submit">Decline</button>
+      <button class="ghost" type="submit">Decline and pass it on</button>
     </form>
-  </section>`);
+  </section>`, "Tradie response");
   const send = async (action, form) => {
     $("#err").textContent = "";
     const body = Object.fromEntries(new FormData(form).entries());
@@ -270,8 +280,7 @@ async function renderRespond() {
     });
     const result = await sent.json().catch(() => ({}));
     if (!sent.ok) { $("#err").textContent = result.error || "Not saved."; return; }
-    const name = result.dispatch?.supplier?.name;
-    shell(`<section class="card"><img src="/assets/brand/matt-cheer.svg" alt="" width="72" height="72"><h1>${action === "accept" ? "Accepted" : "Passed on"}</h1><p class="ref">${esc(result.report.wo)}</p><p>${action === "accept" ? "The office can see your price." : (name ? `Offered next to ${esc(name)}.` : "No further verified tradie was available.")}</p></section>`);
+    shell(`<section class="card"><img src="/assets/brand/matt-cheer.svg" alt="" width="72" height="72"><h1>${action === "accept" ? "Accepted" : "Passed on"}</h1><p class="ref">${esc(result.report?.wo || "")}</p><p>${action === "accept" ? "The office can see your price." : "The office will ask the next verified tradie. You won’t see who that is."}</p></section>`, "Tradie response");
   };
   $("#accept").onsubmit = (event) => { event.preventDefault(); send("accept", event.target); };
   $("#decline").onsubmit = (event) => { event.preventDefault(); send("decline", event.target); };
@@ -279,27 +288,28 @@ async function renderRespond() {
 
 async function renderStatus() {
   const token = params.get("token") || "";
+  shell(`<section class="card"><p class="kicker">Loading the report</p><h1>One moment</h1></section>`, "Report status");
   const res = await fetch(`/api/job?token=${encodeURIComponent(token)}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    shell(`<section class="card"><h1>Report not found</h1><p>${esc(data.error || "")}</p></section>`);
+    shell(`<section class="card"><h1>Report not found</h1><p>${esc(data.error || "Check the link in your confirmation, or ask the office.")}</p></section>`, "Report status");
     return;
   }
   const report = data.report;
   const phone = data.emergency?.after_hours_phone;
+  const staff = await officeUser();
+  const label = STATUS_LABEL[report.status] || "With the office";
   shell(`<section class="card">
     <p class="kicker">${esc(report.office_name)}</p>
     <h1>${esc(report.wo)}</h1>
-    <p>Status: <b>${esc(report.status)}</b></p>
-    <p>${esc(report.supplier_name || "No tradie yet")} ${report.quoted_price == null ? "" : `· $${Number(report.quoted_price).toFixed(2)} AUD`}</p>
-    ${phone ? `<div class="banner hot"><b>After-hours line</b>${esc(phone)}</div>` : ""}
-    <button class="ghost" id="copy" type="button">Copy summary for PropertyMe</button>
-    <p class="muted">Paste summary only. Nothing is sent to PropertyMe.</p>
-    <button class="cta" id="pack" type="button">Download job pack</button>
-    ${retentionNote(data.retention)}
-    <ul class="timeline">${(data.events || []).map((event) => `<li><i class="dot"></i><div>${esc(event.summary)}</div></li>`).join("")}</ul>
-  </section>`);
-  $("#copy").onclick = () => copyText(data.propertyMeSummary, $("#copy"));
+    <p>Status: <b>${esc(label)}</b></p>
+    <p><span class="muted">Tradie</span><br><b>${esc(report.supplier_name || "No tradie yet")}</b>${report.quoted_price == null ? "" : ` · $${Number(report.quoted_price).toFixed(2)} AUD`}</p>
+    ${phone ? `<div class="banner hot"><b>After-hours line</b><p>${esc(phone)}</p></div>` : ""}
+    ${staff ? `<button class="ghost" id="copy" type="button">Copy summary for PropertyMe</button><p class="muted">Paste summary only. Nothing is sent to PropertyMe.</p><button class="cta" id="pack" type="button">Download job pack</button>${retentionNote(data.retention)}` : `<p class="muted">Your property manager has this report. You don’t need to do anything else on this page.</p>`}
+    <ul class="timeline">${(data.timeline || data.events || []).map((event) => `<li><i class="dot"></i><div><b>${esc(event.title || event.summary || "")}</b>${event.detail ? `<div class="muted">${esc(event.detail)}</div>` : ""}</div></li>`).join("")}</ul>
+  </section>`, "Report status");
+  if (staff && $("#copy")) $("#copy").onclick = () => copyText(data.propertyMeSummary, $("#copy"));
+  if (!staff || !$("#pack")) return;
   $("#pack").onclick = async () => {
     const pack = await fetch(`/api/job-pack?ref=${encodeURIComponent(report.wo)}`, { credentials: "same-origin" });
     if (pack.status === 401) {
@@ -322,7 +332,7 @@ async function renderQr() {
     const qr = await fetch(`/api/intake/qr?property=${encodeURIComponent(property.slug)}`).then((item) => item.json());
     return `<article class="card qr-card"><p class="kicker">${esc(property.label)}</p><h2>${esc(property.address)}</h2><div>${qr.svg || ""}</div><p><a href="${esc(qr.url)}">${esc(qr.url)}</a></p></article>`;
   }));
-  shell(`<section class="card"><img src="/assets/brand/matt.svg" alt="" width="72" height="72"><p class="kicker">Example properties</p><h1>Property links</h1><p class="lede">These are labelled example tenancies for testing. No real tenant details are in this list.</p><div class="note"><b>Office setup.</b> Emergency contacts and the after-hours number are stored per office, not for the whole agency. The setup screen is Slice 1.1. ${esc(data.properties.length ? "Download each job pack and keep the agency’s own copy for 7 years. That is a recommendation, not a platform guarantee. Proposed platform retention is 5 years from the job date, and nothing is deleted automatically." : "")}</div></section>${cards.join("")}`);
+  shell(`<section class="card"><img src="/assets/brand/matt.svg" alt="" width="72" height="72"><p class="kicker">Example properties</p><h1>Property links</h1><p class="lede">These are labelled example tenancies for testing. No real tenant details are in this list.</p><div class="note"><b>Office setup.</b> Emergency contacts and the after-hours number are stored per office. Signed-in staff set them on the office screen. ${esc(data.properties.length ? "Download each job pack and keep the agency’s own copy for 7 years. That is a recommendation, not a platform guarantee. Proposed platform retention is 5 years from the job date, and nothing is deleted automatically." : "")}</div></section>${cards.join("")}`, "Example links");
 }
 
 if (view === "respond") renderRespond();

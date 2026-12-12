@@ -21,7 +21,7 @@ export function officeIdFromName(name) {
 
 export function canDownloadJobPack(actor, report) {
   if (!actor || !report) return false;
-  if (actor.role === "admin") return true;
+  if (actor.role === "admin" || actor.role === "staff") return true;
   if (actor.role !== "pm") return false;
   return !!actor.officeId && actor.officeId === report.office_id;
 }

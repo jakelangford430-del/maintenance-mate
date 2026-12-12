@@ -315,7 +315,7 @@ function renderRegister() {
         <label class="field">Insurer<input name="insurance_provider" required></label>
         <label class="field">Policy number<input name="insurance_policy" required></label>
         <label class="field">Expiry<input name="insurance_expiry" type="date" required></label>
-        <label class="field">Document<input name="document" type="file"></label>
+        <label class="field">Licence or insurance document<input name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
       </div>
       <p class="kicker">Suburbs you want work in</p>
       <div class="actions"><input id="suburb-input" placeholder="Type a suburb" aria-label="Suburb"><button class="ghost" type="button" id="add-suburb">Add suburb</button></div>

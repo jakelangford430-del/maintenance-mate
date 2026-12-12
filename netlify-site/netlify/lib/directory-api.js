@@ -342,11 +342,15 @@ export function createDirectoryApi({ store, now }) {
       source: "self_register",
     };
     if (input?.document?.bytes) {
+      const mime = clean(input.document.type, 80).toLowerCase();
+      const allowed = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+      if (!allowed.has(mime)) return { ok: false, status: 415, error: "Upload the licence or insurance as a PDF, JPEG, PNG, or WebP." };
+      if (input.document.bytes.length > 6 * 1024 * 1024) return { ok: false, status: 413, error: "That document is over 6 MB." };
       const keyName = `licence/${contractorId}/${randomToken(6)}`;
       await store.putFile({
         key: keyName,
         report_id: contractorId,
-        mime: clean(input.document.type, 80) || "application/octet-stream",
+        mime,
         name: clean(input.document.name, 80) || "licence",
         bytes: input.document.bytes,
       });

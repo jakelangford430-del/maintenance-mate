@@ -9,7 +9,7 @@ export function getSliceService(origin, secret) {
   opening ??= openStore().then((store) => {
     service = createService({
       store,
-      secret: secret || process.env.INTAKE_TOKEN_SECRET || process.env.SESSION_SECRET || "example-intake-secret",
+      secret: secret || null,
       origin: origin || "http://localhost",
     });
     return service;
