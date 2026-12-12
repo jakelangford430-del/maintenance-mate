@@ -152,7 +152,10 @@ A failed text does not hold the offer back. The job shows that the office was no
 
 The download is office-scoped, the same rule as reading the report. A property manager can download packs only for jobs in offices they belong to. A principal can download for every office in the agency. The file is not a public link.
 
-**Retention, proposed.** Photos and voice notes are kept for a minimum of **7 years**, to line up with WA tenancy record-keeping. **This period is a proposal for Jake to confirm.** After that, the agency’s own setting chooses purge or archive. The config hook stores that choice and the period. **Auto-purge is not built in Slice 1.** Slice 1 writes the policy down and saves the setting. Nothing is deleted on a timer.
+**Retention.** Confirmed as two different clocks.
+
+- **Platform, 5 years.** Maintenance Mate keeps uploaded photos, voice notes, and the dispatch-time compliance snapshot for 5 years from the date of the job. After that, those platform files are purged or archived according to the agency’s setting. The config hook stores that choice. **Auto-purge is not built in Slice 1.** Slice 1 writes the policy and saves the setting. Nothing is deleted on a timer.
+- **Agency, 7 years, a recommendation.** The platform recommends that the agency download the job pack and keep its own copy for 7 years, in line with WA tenancy record-keeping for tribunal disputes. That sentence sits next to the download button and in onboarding. It is advice to the agency. It is not a promise that Maintenance Mate will still hold the files after 5 years.
 
 ### Phase 1 done when
 
@@ -170,7 +173,8 @@ The download is office-scoped, the same rule as reading the report. A property m
 - A P1 report is offered to the next verified tradie, and that office’s emergency contacts are notified with the `MM` ref, address, trade, urgency, and a one-line description. The after-hours number, when set, is on the P1 confirmation and in that notification.
 - With no emergency contacts saved, the tradie is still offered the job, and the PM is prompted to add contacts.
 - A PM can download a job pack for a job in their office: original photos, voice notes, the dispatch-time compliance snapshot, and the summary. A job in another office is refused.
-- Retention of photos and voice notes is documented as a 7-year minimum, flagged as a proposal to confirm, with a config hook for purge or archive afterwards. Slice 1 does not auto-purge.
+- Platform retention is 5 years from the job date for photos, voice notes, and the dispatch-time compliance snapshot, with a config hook for purge or archive after that. Slice 1 does not auto-purge.
+- The download button and onboarding recommend that the agency keep its own job-pack copy for 7 years. That line is advice to the agency, not a platform guarantee.
 - A second agency, using the same deploy, cannot see the first agency’s reports, properties, uploads or usage history.
 
 ## What already exists and stays
