@@ -1,4 +1,8 @@
-# Example Property Co — Maintenance Recovery Portal · Design v1 (Dina)
+# Design v1 (archive)
+
+Archive only. The current brief is [`docs/DESIGN_SYSTEM.md`](../docs/DESIGN_SYSTEM.md). Palette D as shipped is in [`final/`](final/README.md). The screen HTML and `gen.py` named below are not in this repository.
+
+## Original v1 notes
 
 ## Files
 - tokens.css — CSS custom properties (import first). tokens.json — same values for JS/Tailwind, plus status/grade maps and AA pairings.
