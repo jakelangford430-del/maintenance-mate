@@ -1,4 +1,4 @@
-import { tradeNoun } from "../../../app/assets/trades.js";
+import { tradeNoun } from "./trades.js";
 
 /** Stubbed outbound messages. `sent` stays false so tests never contact a real person. */
 

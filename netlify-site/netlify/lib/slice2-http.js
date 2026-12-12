@@ -1,4 +1,4 @@
-import { TRADE_LABELS } from "../../../app/assets/trades.js";
+import { TRADE_LABELS } from "./trades.js";
 import { composeAccessNotes, missingAccessPrompts } from "./access-notes.js";
 import { deskDocument } from "./pages.js";
 

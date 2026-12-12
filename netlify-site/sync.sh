@@ -1,6 +1,8 @@
 #!/bin/sh
 # Copy the INTERNAL build into public/ (pages, assets, data). Excludes screenshots and scripts.
 set -e; cd "$(dirname "$0")"; A=../app
+# netlify/lib/trades.js is the canonical trade list (the edge bundler cannot import from outside netlify-site/). Refresh the browser copy from it.
+cp netlify/lib/trades.js $A/assets/trades.js
 rm -rf public && mkdir -p public/data
 cp $A/*.html public/ && cp -r $A/assets public/ && cp $A/data/portal.js $A/data/portal.json $A/data/properties.js $A/data/contacts.js public/data/
 # People who can sign in with the shared PM PIN: the same list as View as (every PM on a job in the build).

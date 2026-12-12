@@ -1,4 +1,4 @@
-import { canonicalTrade } from "../../../app/assets/trades.js";
+import { canonicalTrade } from "./trades.js";
 import { coversServiceArea } from "./julia-schema.js";
 import { agencyDispatchUnlocked, agencyLinkFor } from "./directory.js";
 

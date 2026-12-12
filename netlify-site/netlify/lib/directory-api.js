@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { TRADE_LABELS, canonicalTrade } from "../../../app/assets/trades.js";
+import { TRADE_LABELS, canonicalTrade } from "./trades.js";
 import { agenciesForSuburbs, notificationCard, projectForDispatch, projectOrgImport, publicDirectoryCard, validateAgencyVerification } from "./directory.js";
 import { juliaTradeForLabel, phoneLast9, SCHEMA_VERSION } from "./julia-schema.js";
 import { commitImport, previewImport, rowsFromCsv, validateUsageConfirmation } from "./import-suppliers.js";

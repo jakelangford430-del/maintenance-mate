@@ -3,7 +3,7 @@
  * Agency verification never writes another agency's link and never sets the
  * platform licence_verified / insurance_verified flags.
  */
-import { canonicalTrade } from "../../../app/assets/trades.js";
+import { canonicalTrade } from "./trades.js";
 import { coversServiceArea, mmTradesFromJulia, normPlace, phoneLast9 } from "./julia-schema.js";
 
 export function agencyLinkFor(supplier, agencyId) {

@@ -2,6 +2,7 @@ import { intakeDocument, qrDocument, respondDocument, statusDocument } from "./p
 import { qrSvg } from "./qr.js";
 import { canDownloadJobPack } from "./scope.js";
 import { handleSlice2 } from "./slice2-http.js";
+import { contactDocument, homeDocument, privacyDocument, termsDocument } from "./home.js";
 
 function json(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -58,6 +59,9 @@ async function readBody(request) {
   return null;
 }
 
+/** The anonymous marketing homepage and its legal/contact pages. Everything else stays behind sign-in or its own public flow. */
+const PUBLIC_SITE_PAGES = { "/": homeDocument, "/privacy": privacyDocument, "/terms": termsDocument, "/contact": contactDocument };
+
 export function propertyTokenFromPath(pathname, searchParams) {
   if (pathname.startsWith("/p/")) {
     const slug = decodeURIComponent(pathname.slice(3).replace(/\/+$/, ""));
@@ -71,6 +75,7 @@ export async function handlePublic(request, { service, origin, allowDemoOffice =
   if (early) return early;
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
+  if ((request.method === "GET" || request.method === "HEAD") && PUBLIC_SITE_PAGES[path]) return html(PUBLIC_SITE_PAGES[path]());
   if (path === "/report" || path.startsWith("/p/")) return html(intakeDocument());
   if (path === "/respond") return html(respondDocument());
   if (path === "/job") return html(statusDocument());
@@ -171,13 +176,14 @@ export async function handleAuthedSlice(request, actor, service) {
 
 export function isPublicPath(pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
-  return path === "/report" || path.startsWith("/p/") || path === "/respond" || path === "/job" || path === "/qr"
+  return path === "/" || path === "/privacy" || path === "/terms" || path === "/contact"
+    || path === "/report" || path.startsWith("/p/") || path === "/respond" || path === "/job" || path === "/qr"
     || path === "/register" || path === "/api/register" || path === "/api/register/suburbs" || path === "/api/trades"
     || path.startsWith("/api/intake") || path === "/api/respond" || path === "/api/job";
 }
 
 export function isPublicAsset(pathname) {
-  return pathname === "/assets/tokens.css" || pathname === "/assets/intake.css" || pathname === "/assets/intake.js"
+  return pathname === "/assets/tokens.css" || pathname.startsWith("/assets/home/") || pathname === "/assets/intake.css" || pathname === "/assets/intake.js"
     || pathname === "/assets/desk.css" || pathname === "/assets/desk.js" || pathname === "/assets/trades.js"
     || pathname.startsWith("/assets/brand/");
 }

@@ -1,0 +1,41 @@
+// shared inline SVG snippets injected by data-icon attributes
+const S=(p,w=18)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+window.IC={
+ home:S('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),
+ grid:S('<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'),
+ wrench:S('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>'),
+ users:S('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6 6 0 0 1 3.5 6"/>'),
+ building:S('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"/>'),
+ shield:S('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+ check:S('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+ checkSm:S('<path d="M5 12.5l4.5 4.5L19 7.5"/>',14),
+ search:S('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',16),
+ bell:S('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+ chevD:S('<path d="M6 9l6 6 6-6"/>',16),
+ chevR:S('<path d="M9 6l6 6-6 6"/>',16),
+ arrowR:S('<path d="M5 12h14M13 6l6 6-6 6"/>',16),
+ plus:S('<path d="M12 5v14M5 12h14"/>',16),
+ mail:S('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>'),
+ camera:S('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+ mic:S('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+ type:S('<path d="M4 7V5h16v2M12 5v14M9 19h6"/>'),
+ copy:S('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',15),
+ clock:S('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',16),
+ pin:S('<path d="M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',16),
+ phone:S('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',16),
+ alert:S('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.01"/>',16),
+ upload:S('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',16),
+ doc:S('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',16),
+ send:S('<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',16),
+ star:S('<path d="M12 4l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 16.2 7 19l1.2-5.6L4 9.6 9.6 9z"/>',14),
+ settings:S('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 14.4H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z"/>'),
+ link:S('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>'),
+ qr:S('<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5"/><path d="M14 14h3v3h-3zM20.5 14v2M17 20.5h3.5M20.5 18.5v2"/>'),
+ database:S('<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/>'),
+ bot:S('<rect x="4.5" y="7.5" width="15" height="11.5" rx="3.5"/><path d="M12 4v3.5M9 12.5v1.5M15 12.5v1.5M2.5 12v3M21.5 12v3"/>'),
+ bolt:S('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',16),
+ sparkle:S('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',16),
+};
+window.LOGO=(s=36)=>`<svg width="${s}" height="${s}" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#FFC93C"/><path d="M8.5 19.5L20 10l11.5 9.5V30a1.5 1.5 0 0 1-1.5 1.5H10A1.5 1.5 0 0 1 8.5 30z" fill="#0F1B3D"/><path d="M23.6 18.2a3.4 3.4 0 0 0-4.5 4.2l-4.3 4.3 1.6 1.6 4.3-4.3a3.4 3.4 0 0 0 4.2-4.5l-1.9 1.9-1.6-.4-.4-1.6z" fill="#FFC93C"/></svg>`;
+document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML=IC[e.dataset.icon]||''});
+document.querySelectorAll('[data-logo]').forEach(e=>{e.innerHTML=LOGO(+e.dataset.logo||36)});

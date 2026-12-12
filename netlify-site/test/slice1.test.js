@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TRADE_LABELS, canonicalTrade, classifyTrade } from "../../app/assets/trades.js";
+import { TRADE_LABELS, canonicalTrade, classifyTrade } from "../netlify/lib/trades.js";
 import { isPublicFlagOn } from "../netlify/lib/flags.js";
 import { photoError, validatePhotoList } from "../netlify/lib/photos.js";
 import { guardApi, legacyPageGate } from "../netlify/lib/access.js";

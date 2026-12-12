@@ -1,4 +1,4 @@
-import { classifyTrade } from "../../../app/assets/trades.js";
+import { classifyTrade } from "./trades.js";
 
 const SAFETY = /\b(gas smell|smell of gas|sparking|smoke|fire|flood|burst pipe|no power|exposed wire|carbon monoxide)\b/i;
 const COSMETIC = /\b(scuff\w*|touch[ -]?ups?|cosmetic)\b/i;

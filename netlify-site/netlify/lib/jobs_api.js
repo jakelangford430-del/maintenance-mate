@@ -3,7 +3,7 @@
 import { JOBS, ADDR, SUBURB_OFFICE, AS_OF, norm } from "./jobs_index.js";
 import { PEOPLE } from "./people.js";
 import { getStore } from "@netlify/blobs";
-import { TRADE_LABELS, canonicalTrade } from "../../../app/assets/trades.js";
+import { TRADE_LABELS, canonicalTrade } from "./trades.js";
 import { validatePhotoList, photoError } from "./photos.js";
 
 const OFFICE_OF = Object.fromEntries(PEOPLE.map((p) => [p.name, p.office]));

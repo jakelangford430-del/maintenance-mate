@@ -1,9 +1,9 @@
 /**
  * Julia contractor standard v1.2.0 — field list and the 35 locked trade ids.
- * The trade ids are mapped onto Maintenance Mate's unified list in app/assets/trades.js.
+ * The trade ids are mapped onto Maintenance Mate's unified list in netlify/lib/trades.js (sync.sh copies it to app/assets/trades.js for the browser).
  * This file is the schema, not a contractor export.
  */
-import { canonicalTrade } from "../../../app/assets/trades.js";
+import { canonicalTrade } from "./trades.js";
 
 export const SCHEMA_VERSION = "1.2.0";
 

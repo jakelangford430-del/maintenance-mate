@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TRADE_LABELS } from "../../app/assets/trades.js";
+import { TRADE_LABELS } from "../netlify/lib/trades.js";
 import { JULIA_TRADE_IDS, JULIA_TRADE_TO_MM, coversServiceArea, phoneLast9 } from "../netlify/lib/julia-schema.js";
 import { loadDirectoryCsv, loadDirectoryFile, loadDirectoryPayload } from "../netlify/lib/directory-loader.js";
 import { linkDirectoryContractor, projectOrgImport, validateAgencyVerification } from "../netlify/lib/directory.js";

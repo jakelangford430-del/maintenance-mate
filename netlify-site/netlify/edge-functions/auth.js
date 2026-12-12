@@ -234,7 +234,10 @@ async function contactsApi(req, user) {
   }
 }
 const escH = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const page = (msg = "", person = "", open = "") => {
+// After sign-in, only these staff pages may be requested as a landing page (never an open redirect).
+const NEXT_OK = new Set(["/desk", "/directory", "/import", "/office", "/director.html"]);
+const safeNext = (v) => { const s = String(v || "").trim().replace(/\/+$/, ""); return NEXT_OK.has(s) ? s : ""; };
+const page = (msg = "", person = "", open = "", next = "", status = 401) => {
   const pm = !!env("PORTAL_PM_PIN_HASH"), pin = !!env("PORTAL_PIN_HASH");
   const err0 = msg ? `<div class="e" role="alert">${escH(msg)}</div>` : "";
   const err = err0, on = open || (person && pm ? "pmf" : pm ? "pick" : "emf"), H = (id) => (on === id ? "" : " hidden"), E = (id) => (on === id ? err : "");
@@ -248,17 +251,17 @@ button{padding:12px;border:0;border-radius:999px;background:#171927;color:#fff;f
 ${pm ? `<div class="card" id="pick"${H("pick")}><div class="cap">Maintenance Mate · PM workspace</div><h1>Who are you?</h1><p class="muted">Matt @ Maintenance Mate: AI maintenance knowledge for your portfolio</p>${E("pick")}<input id="pq" type="search" placeholder="Search your name" aria-label="Search your name" autocomplete="off">
 <ul class="pl">${PEOPLE.map((p) => `<li><button type="button" data-p="${escH(p.name)}"><span>${escH(p.name)}</span><small>${escH(p.office)}</small></button></li>`).join("")}</ul>
 <button type="button" class="lk" data-show="adm">Admin sign-in</button></div>
-<form class="card" method="post" action="/login" id="pmf"${H("pmf")}><input type="hidden" name="mode" value="pm"><input type="hidden" name="person" id="pp" value="${escH(person)}"><div class="cap">Maintenance Mate · PM workspace</div><h1>Enter the PM PIN</h1>
+<form class="card" method="post" action="/login" id="pmf"${H("pmf")}><input type="hidden" name="next" value="${escH(next)}"><input type="hidden" name="mode" value="pm"><input type="hidden" name="person" id="pp" value="${escH(person)}"><div class="cap">Maintenance Mate · PM workspace</div><h1>Enter the PM PIN</h1>
 <p class="muted">Signing in as <span class="who" id="pw">${escH(person)}</span></p>${E("pmf")}<input name="pin" id="pmpin" type="password" inputmode="numeric" autocomplete="one-time-code" placeholder="PM PIN" aria-label="PM PIN" required><button>Sign in</button><button type="button" class="lk" data-show="pick">Not you? Choose another name</button></form>` : ""}
-<div id="adm" style="display:contents"><form class="card" method="post" action="/login" id="emf"${H("emf")}><div class="cap">Maintenance Mate · Admin</div><h1>Sign in</h1>${E("emf")}<input name="email" type="email" placeholder="Email" autocomplete="username" required><input name="password" type="password" placeholder="Password" autocomplete="current-password" required><button>Sign in</button>
+<div id="adm" style="display:contents"><form class="card" method="post" action="/login" id="emf"${H("emf")}><input type="hidden" name="next" value="${escH(next)}"><div class="cap">Maintenance Mate · Admin</div><h1>Sign in</h1>${E("emf")}<input name="email" type="email" placeholder="Email" autocomplete="username" required><input name="password" type="password" placeholder="Password" autocomplete="current-password" required><button>Sign in</button>
 ${pin ? `<button type="button" class="lk" data-show="pinf">Sign in with admin PIN</button>` : ""}${pm ? `<button type="button" class="lk" data-show="pick">Property manager? Choose your name</button>` : ""}</form>
-${pin ? `<form class="card" method="post" action="/login" id="pinf"${H("pinf")}><input type="hidden" name="mode" value="pin"><div class="cap">Maintenance Mate · Admin</div><h1>Sign in with PIN</h1>${E("pinf")}<input name="pin" type="password" inputmode="numeric" autocomplete="one-time-code" placeholder="Admin PIN" required><button>Sign in</button><button type="button" class="lk" data-show="emf">Use email instead</button></form>` : ""}</div>
+${pin ? `<form class="card" method="post" action="/login" id="pinf"${H("pinf")}><input type="hidden" name="next" value="${escH(next)}"><input type="hidden" name="mode" value="pin"><div class="cap">Maintenance Mate · Admin</div><h1>Sign in with PIN</h1>${E("pinf")}<input name="pin" type="password" inputmode="numeric" autocomplete="one-time-code" placeholder="Admin PIN" required><button>Sign in</button><button type="button" class="lk" data-show="emf">Use email instead</button></form>` : ""}</div>
 <script>const $=s=>document.getElementById(s),cards=['pick','pmf','emf','pinf'];
 function show(id){if(id==='adm')id='emf';cards.forEach(c=>{if($(c))$(c).hidden=c!==id});const f=$(id)&&$(id).querySelector('input:not([type=hidden])');if(f)f.focus()}
 document.addEventListener('click',e=>{const s=e.target.closest('[data-show]');if(s)show(s.dataset.show);const p=e.target.closest('[data-p]');if(p){$('pp').value=p.dataset.p;$('pw').textContent=p.dataset.p;show('pmf')}});
 if($('pq'))$('pq').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.pl li').forEach(li=>li.hidden=!li.textContent.toLowerCase().includes(q))};
 if(location.hash==='#pin'&&$('pinf'))show('pinf');if(location.hash==='#admin')show('adm');</script></body></html>`,
-  { status: 401, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 };
 
 async function pmScope(user) {
@@ -286,30 +289,37 @@ export default async (req, context) => {
   }
   if (!env("SESSION_SECRET") || !env("PORTAL_USERS")) return new Response("Portal not configured", { status: 503 });
   if (url.pathname === "/logout") return new Response(null, { status: 302, headers: { location: "/login", "set-cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } });
+  if (url.pathname === "/login" && req.method === "GET") { // sign-in page (from the public homepage: /login?next=/desk). Signed-in users go straight to where they were headed.
+    const next = safeNext(url.searchParams.get("next"));
+    const who = await validSession(req).catch(() => null);
+    if (who) return new Response(null, { status: 302, headers: { location: next || (pmName(who) !== null ? "/pm.html?pm=" + encodeURIComponent(pmName(who)) : "/director.html") } });
+    return page("", "", "", next, 200);
+  }
   if (url.pathname === "/login" && req.method === "POST") {
     const f = await req.formData();
+    const next = safeNext(f.get("next"));
     let email;
     if (f.get("mode") === "pin") {
       const r = await pinLogin(req, context, String(f.get("pin") || ""));
-      if (!r.ok) { const res = page(r.msg, "", "pinf"); if (r.locked) res.headers.set("retry-after", "300"); return res; }
+      if (!r.ok) { const res = page(r.msg, "", "pinf", next); if (r.locked) res.headers.set("retry-after", "300"); return res; }
       email = "pin";
     } else if (f.get("mode") === "pm") {
       const person = String(f.get("person") || "");
-      if (!PM_NAMES.has(person)) return page("Choose your name from the list.");
+      if (!PM_NAMES.has(person)) return page("Choose your name from the list.", "", "", next);
       const r = await pinLogin(req, context, String(f.get("pin") || ""), "PORTAL_PM_PIN_HASH");
-      if (!r.ok) { const res = page(r.msg, person); if (r.locked) res.headers.set("retry-after", "300"); return res; }
+      if (!r.ok) { const res = page(r.msg, person, "", next); if (r.locked) res.headers.set("retry-after", "300"); return res; }
       email = "pm:" + person;
     } else {
       email = String(f.get("email") || "").trim().toLowerCase();
-      if (email === "pin" || !(await checkPassword(email, String(f.get("password") || "")))) return page("Email or password is incorrect.", "", "emf");
+      if (email === "pin" || !(await checkPassword(email, String(f.get("password") || "")))) return page("Email or password is incorrect.", "", "emf", next);
     }
     const exp = Math.floor(Date.now() / 1000) + TTL, val = `${email}|${exp}|${await hmac(email + "|" + exp)}`;
-    return new Response(null, { status: 303, headers: { location: email.startsWith("pm:") ? "/pm.html?pm=" + encodeURIComponent(email.slice(3)) : "/director.html", "set-cookie": `${COOKIE}=${encodeURIComponent(val)}; Path=/; Max-Age=${TTL}; HttpOnly; Secure; SameSite=Lax` } });
+    return new Response(null, { status: 303, headers: { location: next || (email.startsWith("pm:") ? "/pm.html?pm=" + encodeURIComponent(email.slice(3)) : "/director.html"), "set-cookie": `${COOKIE}=${encodeURIComponent(val)}; Path=/; Max-Age=${TTL}; HttpOnly; Secure; SameSite=Lax` } });
   }
   if (url.pathname === "/join" && isPublicFlagOn(env("PORTAL_PUBLIC_JOIN"))) return SUP_API.joinPage(req, context); // public supplier join form. Flag accepts 1, true, or on.
   if (url.pathname === "/request" && isPublicFlagOn(env("PORTAL_PUBLIC_REQUEST"))) return JOBS_API.requestPage(req, context); // public tenant form. Flag accepts 1, true, or on.
   const user = await validSession(req);
-  if (!user) return url.pathname.startsWith("/api/") ? json({ error: "auth" }, 401) : page();
+  if (!user) return url.pathname.startsWith("/api/") ? json({ error: "auth" }, 401) : page("", "", "", safeNext(url.pathname));
   const pmn = pmName(user);
   if (pmn !== null) { // PM session: own workspace + contractors only, always scoped to themselves
     if (url.pathname === "/api/me") return json({ admin: false, via: "pm", person: pmn });

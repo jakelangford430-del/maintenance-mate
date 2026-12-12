@@ -3,7 +3,7 @@
  * usage_confirmed is never set here — a named staff member confirms use later.
  * Imported rows stay unverified and are not platform-dispatchable.
  */
-import { canonicalTrade, classifyTrade } from "../../../app/assets/trades.js";
+import { canonicalTrade, classifyTrade } from "./trades.js";
 import { parseCsv } from "./directory-loader.js";
 import { JULIA_FIELDS, juliaTradeForLabel, mmTradesFromJulia, phoneLast9, splitList } from "./julia-schema.js";
 import { linkDirectoryContractor } from "./directory.js";

@@ -1,4 +1,4 @@
-import { canonicalTrade } from "../../../app/assets/trades.js";
+import { canonicalTrade } from "./trades.js";
 import { validatePhotoList, validateVoice, photoError } from "./photos.js";
 import { URGENCY, triageReport } from "./triage.js";
 import { selectDispatch } from "./dispatch.js";
