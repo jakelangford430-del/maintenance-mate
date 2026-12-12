@@ -107,3 +107,8 @@ a { color: var(--mm-sky-ink); }
   h1 { font-size: 28px; }
   .wrap { padding-inline: 16px; }
 }
+/* Option B brand mark and two-weight wordmark (Jake, 13 Dec 2026) */
+.top img.brand-mark { width: 40px; height: 40px; flex: none; }
+.brand span, .top .secure span { font-weight: 600; letter-spacing: -.025em; }
+.brand span b, .top .secure span b { font-weight: 800; }
+.top .secure.wm { text-transform: none; letter-spacing: -.025em; font-size: 15px; }

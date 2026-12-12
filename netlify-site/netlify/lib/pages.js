@@ -7,6 +7,7 @@ function page({ title, view }) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
   <title>${title}</title>
   <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/intake.css">
@@ -52,6 +53,7 @@ export function deskDocument(view) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
   <title>${title} · Maintenance Mate</title>
   <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/intake.css">

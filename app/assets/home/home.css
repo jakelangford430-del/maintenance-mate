@@ -1,5 +1,5 @@
 /* ===== Maintenance Mate public homepage · v2 premium (Dina The Designer, Dec 2026) =====
-   Approved by Jake 13 Dec 2026; the top-left logo / branding is being reworked separately and is unchanged here.
+   Approved by Jake 13 Dec 2026; logo / branding since updated to Option B "Handled Home" with the two-weight wordmark (Jake, 13 Dec 2026).
    Source: design/v2-premium/homepage.html + badges.css. Fonts load from Google Fonts via FONTS_HREF in netlify/lib/home.js. */
 svg{display:block;flex:none}
 
@@ -32,7 +32,9 @@ a{color:inherit}
 
 /* nav */
 .nav{height:84px;display:flex;align-items:center;justify-content:space-between}
-.logo{display:flex;align-items:center;gap:11px;font:750 19px/1 var(--mm-font-display);letter-spacing:-.025em;color:var(--mm-navy);text-decoration:none}
+/* Wordmark: Option B two-weight treatment. The words sit in one <span> so the flex gap is not applied between them. */
+.logo{display:flex;align-items:center;gap:11px;font:600 19px/1 var(--mm-font-display);letter-spacing:-.025em;color:var(--mm-navy);text-decoration:none}
+.logo b,.sc-logo b{font-weight:800}
 
 /* hero */
 .hero{padding:32px 0 112px}
@@ -52,7 +54,7 @@ a{color:inherit}
 .screen{width:100%;height:100%;border-radius:32px;background:#fff;overflow:hidden;position:relative;padding:38px 14px 14px;display:flex;flex-direction:column;gap:11px}
 .island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:78px;height:21px;border-radius:12px;background:#050A1F}
 .sc-top{display:flex;align-items:center;justify-content:space-between}
-.sc-logo{display:flex;align-items:center;gap:6px;font:750 11.5px/1 var(--mm-font-display);letter-spacing:-.015em;white-space:nowrap}
+.sc-logo{display:flex;align-items:center;gap:6px;font:600 11.5px/1 var(--mm-font-display);letter-spacing:-.015em;white-space:nowrap}
 .sos{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px 0 7px;border-radius:99px;background:var(--mm-orange-tint);color:var(--mm-orange-text);font:700 10.5px/1 var(--mm-font-ui);white-space:nowrap;--ic-duo:var(--mm-orange);--ic-duo-o:.25}
 .addr{display:flex;align-items:center;gap:9px;padding:8px 10px 8px 8px;border-radius:12px;background:var(--mm-ground-soft);border:1px solid var(--mm-hairline);font:700 11.5px/1.25 var(--mm-font-ui)}
 .addr small{display:block;font:500 10px/1.3 var(--mm-font-ui);color:var(--mm-teal-ink)}

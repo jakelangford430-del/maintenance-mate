@@ -8,7 +8,7 @@ function esc(value) {
 }
 
 function shell(inner) {
-  app.innerHTML = `<header class="top"><div class="top-row"><img src="/assets/brand/matt.svg" alt="Maintenance Matt"><div><p class="secure">Secure property link</p><p class="brand">Maintenance Mate</p></div></div></header><main class="wrap">${inner}</main>`;
+  app.innerHTML = `<header class="top"><div class="top-row"><img class="brand-mark" src="/assets/brand/favicon.svg" alt="" width="40" height="40"><div><p class="secure">Secure property link</p><p class="brand"><span>Maintenance <b>Mate</b></span></p></div></div></header><main class="wrap">${inner}</main>`;
 }
 
 function propertyToken() {

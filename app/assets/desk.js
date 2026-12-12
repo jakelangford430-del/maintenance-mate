@@ -20,8 +20,7 @@ function nav(current) {
 }
 
 function shell(inner) {
-  const matt = view === "register" ? "/assets/brand/matt-cheer.svg" : "/assets/brand/matt.svg";
-  app.innerHTML = `<header class="top wide"><div class="top-row"><img src="${matt}" alt="Maintenance Matt"><div><p class="secure">Maintenance Mate</p><p class="brand">${esc(document.title.replace(" · Maintenance Mate", ""))}</p></div></div>${nav(view)}</header><main class="desk">${inner}</main>`;
+  app.innerHTML = `<header class="top wide"><div class="top-row"><img class="brand-mark" src="/assets/brand/favicon.svg" alt="" width="40" height="40"><div><p class="secure wm"><span>Maintenance <b>Mate</b></span></p><p class="brand">${esc(document.title.replace(" · Maintenance Mate", ""))}</p></div></div>${nav(view)}</header><main class="desk">${inner}</main>`;
 }
 
 async function getJson(url, options) {
