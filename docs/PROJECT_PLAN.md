@@ -123,6 +123,24 @@ A decline does not get its own message. The next offer is the next one-line upda
 
 **Access notes on the offer.** The field from intake and the concierge is on the tradie’s response page, so a locked gate or a dog is not a surprise. Blank is allowed on the tenant page. On the concierge it is prompted before the offer goes out.
 
+### 7. Office emergency and after-hours
+
+Set up **per office**. A Mandurah after-hours line is not the Bunbury line. The questions are asked when the office is created, and an office admin can change them later.
+
+1. Does this office have an after-hours emergency phone line? Yes or no. If yes, the number.
+2. Who should be told about a P1 (critical or urgent) job? Name, role, phone, and email. Saving the list needs at least one person. Leaving it empty is allowed.
+
+The public safety lines stay on the intake page: 000, gas, power, burst water. The office number is extra. It does not replace those.
+
+When a report is triaged P1:
+
+- Dispatch runs as usual: the next eligible verified tradie is offered the job.
+- At the same time, each configured contact for **that office** gets an SMS, an email, or both: `MM` ref, property address, trade, urgency, and a one-line description. If the office has an after-hours number, that number is in the message.
+- The P1 confirmation screen (the tenant’s thank-you page, and the concierge next step) shows the after-hours number when this office has one.
+- No contacts saved: the tradie is still offered the job. The property manager is told that no after-hours contacts are set, and asked to add them. Dispatch does not wait.
+
+A failed text does not hold the offer back. The job shows that the office was not reached.
+
 ### Phase 1 done when
 
 - A tenant who has never seen the product can submit a photo or a voice note from a property QR, on a phone, and receive an `MM-` reference.
@@ -135,6 +153,9 @@ A decline does not get its own message. The next offer is the next one-line upda
 - The tenant receives one SMS or email when the job is offered, and one when a tradie accepts, including the tradie’s name. They need no account.
 - The job has a Copy for PropertyMe button. The text includes the `MM` ref, address, trade, urgency, description, photo or voice-note reference, tradie, price, and status, and it is labelled as a paste, not a send.
 - Intake and the concierge both have an access-notes field. A blank one is prompted on the concierge, and the tradie’s offer page shows whatever was entered.
+- Each office has its own after-hours number (or none) and its own P1 contact list. Another office’s number is not used.
+- A P1 report is offered to the next verified tradie, and that office’s emergency contacts are notified with the `MM` ref, address, trade, urgency, and a one-line description. The after-hours number, when set, is on the P1 confirmation and in that notification.
+- With no emergency contacts saved, the tradie is still offered the job, and the PM is prompted to add contacts.
 - A second agency, using the same deploy, cannot see the first agency’s reports, properties, uploads or usage history.
 
 ## What already exists and stays

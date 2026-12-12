@@ -43,7 +43,7 @@ An **agency** is the tenant. An **office** is a branch inside it (the current pr
 | Role | Sees | Can |
 |---|---|---|
 | **Property manager** | Reports, properties and the office tradie list for offices they belong to. | Lodge and progress those reports, confirm usage for those offices, request dispatch. |
-| **Office admin** | The same office. | Invite PMs to that office, import and edit that office’s tradie list, mark preferred. |
+| **Office admin** | The same office. | Invite PMs to that office, import and edit that office’s tradie list, mark preferred, and set that office’s after-hours number and P1 emergency contacts. |
 | **Principal / director** | Every office in the agency. | All of the above, plus cross-office sharing, agency-wide preferred tradies, and removing a user. |
 | **Maintenance Mate support** | Nothing by default. | No standing admin cookie. A support session, if it ever exists, is time-boxed, granted by the principal, and written to the audit log. It is not `PORTAL_ADMINS` left blank. |
 
@@ -54,7 +54,7 @@ Cross-office **data** does not leak sideways. A Mandurah PM does not see Bunbury
 ## Onboarding
 
 1. Principal enters their work email. They receive a magic link.
-2. They name the agency and the first office (name, phone, the suburbs it covers).
+2. They name the agency and the first office (name, phone, the suburbs it covers). For that office they also answer two emergency questions: whether it has an after-hours phone line (and the number, if yes), and who to notify on a P1 (name, role, phone, email; at least one person if they save a list). Each later office answers these for itself. The answers are not copied across the agency.
 3. They add properties: address, suburb, and an optional external id from their trust system. Each property gets a token. The QR and the tenant URL are generated from that token.
 4. They import tradies (CSV or form) into that office. Rows start as uploaded. Preferred can be set on import. Usage confirmed cannot.
 5. They invite the property managers. Each invite is an email: agency name, office name, role, link. Accepting the link creates the user and the membership. An invite expires and can be revoked.
@@ -90,6 +90,7 @@ Every durable row that is an agency’s data carries `agency_id`. Office-scoped 
 | Broader verified supplier (identity, trades, service areas, licence, insurance, opt-out) | Platform | Any agency’s **dispatch** may match against it. The directory UI shows it as “verified network”, without another agency’s notes, prices, or history. |
 | Join submission | Platform, until approved | Reviewers for the network. Approving does not attach the tradie to an agency as preferred. |
 | Email and reach logs | Office of the report | Members who can see that report. |
+| After-hours phone, P1 emergency contacts | Office | Members of that office; principals of the agency. A P1 notification uses only the office on the report. |
 
 Rules the implementation has to meet:
 
@@ -121,7 +122,8 @@ Keep the file as the edge gate. Stop adding features to it.
 
 Suggested tables (names can change; the keys should not):
 
-- `agency`, `office`
+- `agency`, `office` (after-hours phone on the office, not the agency)
+- `office_emergency_contact` (office, name, role, phone, email)
 - `app_user`, `membership (user, office, role)`, `invite`
 - `app_session`
 - `property` with `public_token`
