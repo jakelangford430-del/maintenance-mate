@@ -38,3 +38,28 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--mm-hairl
   .steps { grid-template-columns: 1fr 1fr; }
   table { display: block; overflow-x: auto; }
 }
+
+/* ===== Spacing pass (Jake, 13 Dec 2026: "fix all the spacing") ===== */
+.desk { padding: 24px 16px 64px; gap: 16px; }
+.card { padding: 24px; gap: 16px; }
+.card > img.matt { margin-bottom: -4px; }
+#reg { display: grid; gap: 22px; }
+#reg > .grid-2 { gap: 16px 14px; }
+#reg > .kicker { margin-bottom: -12px; }
+#reg > .chips { gap: 8px 10px; }
+#reg > .chips .check { min-height: 36px; padding: 4px 12px 4px 10px; border: 1px solid var(--mm-hairline-strong); border-radius: var(--mm-radius-pill); background: var(--mm-paper); }
+#reg > .chips .check:has(input:checked) { background: var(--mm-orange-tint); border-color: var(--mm-orange); }
+#reg > .actions { gap: 10px; align-items: stretch; }
+#reg #suburb-input { flex: 1 1 220px; min-height: 44px; padding: 10px 12px; border-radius: var(--mm-radius-control); border: 1px solid var(--mm-hairline-strong); background: var(--mm-paper); }
+#reg > button.primary { justify-self: start; min-height: 48px; padding: 12px 26px; font-weight: 800; }
+.field input[type="date"], .field input[type="file"] { width: 100%; min-height: 44px; border-radius: var(--mm-radius-control); border: 1px solid var(--mm-hairline-strong); padding: 8px 12px; background: white; }
+.field input[type="file"] { padding: 7px 10px; }
+.grid-2 > .check { align-self: end; }
+form:not(#reg) { display: grid; gap: 14px; }
+.top.wide > .secure { max-width: 880px; margin: 8px auto 0; padding-left: 52px; }
+@media (max-width: 719px) {
+  .card { padding: 20px 16px; }
+  #reg > button.primary { justify-self: stretch; }
+  .steps { gap: 8px; }
+}
+@media (max-width: 420px) { .step-pill { padding: 8px 4px; font-size: 11.5px; display: flex; align-items: center; justify-content: center; } }
