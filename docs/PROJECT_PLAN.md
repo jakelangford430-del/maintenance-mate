@@ -5,7 +5,7 @@ Maintenance Mate is a property-maintenance product for Australian real estate ag
 ## The loop Phase 1 has to close
 
 1. **Tenant intake.** A person at the property opens a link or a QR code that already belongs to that property and that agency. They report the issue in seconds with a photo, a voice note, or a typed description.
-2. **Verified-supplier dispatch.** The service matches trade, suburb, urgency and compliance, and sends the job to the right verified tradie. The agency does no manual outreach.
+2. **Verified-supplier dispatch, then a yes or no from the tradie.** The service matches trade, suburb, urgency and compliance, and sends the job to the right verified tradie. That tradie accepts and offers a price, or declines, from a link. A decline goes to the next eligible tradie on its own. The agency does no manual outreach.
 3. **A guided desk for agency staff.** A property manager who is not technical can lodge a report for a tenant or an owner, see what is missing, and read a plain next step after they submit.
 
 Phase 1 is those three together. Intake without dispatch leaves the agency ringing around. Dispatch without a per-property link leaves tenants on the phone. Either one without the guided desk leaves the property manager staring at a form.
@@ -18,7 +18,7 @@ Later phases extend the recovery portal that already exists (backlog, outgoing r
 - **Property manager.** Runs a rent roll in one office. Lives in email and the trust system (PropertyMe is the one the current portal already copies into). Will use this if it is obvious, and will go back to the phone if it asks them to learn a dashboard.
 - **Office admin.** Keeps the tradie list and the property list up to date.
 - **Principal or director.** More than one office. Needs each office’s work kept separate, and a way to see across them.
-- **Tradie.** Receives a clear job with the photo or voice note, the suburb, and how urgent it is. Joining the wider directory is optional and always reviewed.
+- **Tradie.** Receives a clear job with the photo or voice note, the suburb, and how urgent it is, and answers from a link: accept and offer a price, or decline. Joining the wider directory is optional and always reviewed.
 
 Language in the product stays in that vocabulary: property, office, tenant, owner, tradie, work order, outgoing inspection. Avoid “ticket”, “workspace”, and “automation”.
 
@@ -73,9 +73,24 @@ Urgency changes the wording and the time expectation. It does not skip the licen
 
 A row that was only uploaded, or only marked preferred, is visible to that agency as “on your list, usage not confirmed”. It is not auto-dispatched. The property manager can confirm usage (if they have genuinely used them) or leave the job unmatched.
 
-Every dispatch writes a record: report, tradie, tier that won, filters that passed, who or what triggered it, and when. The current reach log (`prepared` / `sent` / `not_sent`) remains the human audit trail for anything the product did not send itself.
+Every offer writes a record: report, tradie, tier, filters that passed, and when it was sent. The tradie’s answer is stored on that same record. The current reach log (`prepared` / `sent` / `not_sent`) remains the human audit trail for anything the product did not send itself.
 
-### 4. Guided concierge for agency staff
+### 4. Tradie accept, decline, and price
+
+This sits in the Phase 1 loop, immediately after the two-tier match. It is not a later quotes project.
+
+The two tiers are the ones above: this agency’s preferred and usage-confirmed tradies first, then the broader verified pool. (Cross-office sharing, when a principal has turned it on, stays inside the first tier.)
+
+- The matched tradie gets a single response link by SMS or email. The page shows the photo, the voice note, the suburb, and the urgency. No account.
+- Two actions. **Accept** asks for a price. **Decline** asks for nothing else.
+- The agency sees that status on the job: offered, accepted, or declined, and the price when there is one.
+- A decline dispatches the same job to the next eligible tradie in that two-tier order, and the job shows who declined and who it went to.
+- Asking stops when a tradie accepts, when the list runs out, or when three tradies have been asked. Three is the default, carried over from the current “up to three quotes” rule in `jobs_api.js`. It is not a hard block: the property manager can send the job to a fourth. The screen says how many have been asked.
+- An accept with a price ends the fallback. Owner approval above the office limit stays a later step; the price is still visible on the job straight away.
+
+The link is a capability for that one offer. It cannot open another agency’s jobs, and a declined tradie cannot accept after the job has moved on.
+
+### 5. Guided concierge for agency staff
 
 This is the screen a property manager uses when the tenant rang the office, or the owner dropped in, or a report arrived missing a photo.
 
@@ -86,7 +101,7 @@ The flow is a short sequence, one job at a time:
 3. **How urgent, and what trade?** Show the suggested triage and trade, in words, and let them change it. Explain P1 in the same language as the safety banner.
 4. **What’s missing?** A single list: photo, urgency, property, tenancy contact, access notes. Each missing item is a prompt, not a red error dumped from JSON.
 5. **Who will do it?** Show the dispatch result in the order above: “Your plumber, used on 12 March” or “No one on your list covers this suburb — here is a verified plumber who does” or “No verified match”. The PM does not open a directory and hunt unless they choose to override.
-6. **After submit.** One next step, in a sentence. Examples: “Sent to Parkes Plumbing. They have the photo and your mobile.” “Saved as a draft. Add a photo, then it can be sent.” “Parked for the outgoing inspection. It will not be dispatched.”
+6. **After submit.** One next step, in a sentence. Examples: “Offered to Parkes Plumbing. Waiting for them to accept and send a price.” “Parkes Plumbing declined. Offered to the next plumber.” “Parkes Plumbing accepted at $180.” “Saved as a draft. Add a photo, then it can be sent.” “Parked for the outgoing inspection. It will not be dispatched.”
 
 Lodging on behalf of someone records the staff member as the actor and the tenant or owner as the contact. That split already exists in spirit (`created_by` versus `tenant_name` on `job_flow`). Keep it.
 
@@ -98,8 +113,9 @@ Override is allowed: a PM may pick a different verified tradie and must give a o
 - That report is scoped to the right agency, office and property without the tenant typing the address.
 - An agency can import a CSV on day one and see those tradies only inside their own office.
 - A staff member can confirm “we have used them”, with a date and an optional job, and that confirmation is what puts the tradie in tier 1.
-- A new report of a known trade in a covered suburb dispatches to a tier-1 tradie when one exists, otherwise to the broader verified pool, otherwise stops and explains.
-- A property manager can lodge the same report for a caller and always sees the next step.
+- A new report of a known trade in a covered suburb is offered to a tier-1 tradie when one exists, otherwise to the broader verified pool, otherwise stops and explains.
+- That tradie can accept and enter a price, or decline, from the link. A decline offers the job to the next eligible tradie. The job shows the status and any price. After three asks the office is told, and can choose to continue.
+- A property manager can lodge the same report for a caller and always sees the next step, including “waiting on a price” or “accepted at $180”.
 - A second agency, using the same deploy, cannot see the first agency’s reports, properties, uploads or usage history.
 
 ## What already exists and stays
@@ -126,12 +142,13 @@ After the loop is real:
 - Office overview for a principal: open, urgent, dispatched, unmatched. The safe / watch / risk chips can stay, fed by that office’s own numbers rather than a committed national config.
 - Replace “copy into PropertyMe” with a documented handoff (still a summary the PM can paste, until a real integration is agreed). Do not pretend the paste is a send.
 
-## Phase 3 — Quotes, owners, and the wider directory
+## Phase 3 — Owners and the wider directory
 
-- Quote requests go out as real messages to the dispatched tradie, and the reply lands on the job. The current cap of three quotes is a reasonable default.
+Accept, decline, and the price on the job are Phase 1. What remains here:
+
 - Owner approval above the limit, which the lifecycle already models (`awaiting_owner`, `approved`, `declined`).
 - Tradie self-join remains reviewed. Approval can verify compliance; it does not mark the tradie preferred for any agency.
-- SMS and email templates that are drafts today become sends with the same opt-out checks.
+- Tenant and owner messages that are copy-paste drafts today become real sends. Tradie offers already go out in Phase 1. Any later tradie contact still respects opt-out.
 
 ## Explicitly later
 
@@ -144,6 +161,6 @@ After the loop is real:
 ## Working agreement
 
 - Phase 1 ships behind the agency login described in `AUTH_AND_AGENCY_LINKING.md`. A public QR is the only unauthenticated write, and it can only create a report for its own property.
-- Copy and design follow `DESIGN_SYSTEM.md`. Mockups with Dina cover intake first, then sign-in, then the concierge, then the supplier list.
+- Copy and design follow `DESIGN_SYSTEM.md`. Mockups with Dina cover intake first, then the tradie response link, then sign-in, then the concierge, then the supplier list.
 - Engineering rules and the order of refactors are in `CODE_QUALITY.md`.
 - No production deploy is part of the documentation change that introduced this plan.
