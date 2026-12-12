@@ -27,3 +27,27 @@ The product direction is a closed loop: a tenant reports an issue from a per-pro
 2. `cd netlify-site && npm install && sh sync.sh`
 3. Copy `.env.example` values into your Netlify site's environment variables (create users with `python3 add_user.py you@example.com`).
 4. `npx netlify dev` locally, or `npx netlify deploy --prod`.
+
+## Slice 1 — property link, dispatch, tradie response
+
+Example properties only. No real tenant or supplier details.
+
+```bash
+cd netlify-site
+npm test
+node serve-slice1.mjs
+```
+
+Then open:
+
+- http://127.0.0.1:4173/qr — example property links and QR codes
+- http://127.0.0.1:4173/p/example-mandurah-oak — tenant report (photo, voice note, typed description, urgency, access notes)
+- The confirmation shows the `MM-` reference, the matched verified tradie, and a PropertyMe paste summary
+- The tradie link on that response accepts or declines, with a price offer. A decline offers the job to the next verified tradie
+- http://127.0.0.1:4173/dev/office?office=office_mandurah then the status page’s **Download job pack** button (office-scoped zip)
+
+Public flags `PORTAL_PUBLIC_JOIN` and `PORTAL_PUBLIC_REQUEST` accept `1`, `true`, or `on`.
+
+Platform retention is a proposal of **5 years** from the job date for photos, voice notes, and compliance evidence. Nothing is deleted automatically. The job pack asks the agency to keep its own copy for **7 years**. That is a recommendation, not a platform guarantee.
+
+Slice 1.1: guided concierge desk, day-one CSV import screen, emergency-contact setup screen, and a streaming archive if packs get large.

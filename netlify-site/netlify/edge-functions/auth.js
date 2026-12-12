@@ -2,6 +2,12 @@
 // Session: HMAC-SHA256 signed cookie with env SESSION_SECRET. Nothing secret lives in the repo or bundle.
 import { getDatabase } from "@netlify/database";
 import { PEOPLE } from "../lib/people.js";
+import { JOBS } from "../lib/jobs_index.js";
+import { isPublicFlagOn } from "../lib/flags.js";
+import { actorFromUser, guardApi, pmBlockedPage } from "../lib/access.js";
+import { jobVisibleToPm } from "../lib/scope.js";
+import { getSliceService } from "../lib/runtime.js";
+import { handleAuthedSlice, handlePublic, isPublicAsset, isPublicPath } from "../lib/public-http.js";
 import { makeJobs } from "../lib/jobs_api.js";
 import { makeSuppliers } from "../lib/suppliers_api.js";
 // PM sessions: cookie user "pm:<Name>", created by picking a name + the shared PM PIN (env PORTAL_PM_PIN_HASH, pbkdf2 hash only).
@@ -89,7 +95,13 @@ async function archiveApi(req, user) {
   if (pmName(user) !== null) user = pmName(user);
   try {
     if (req.method === "GET") {
-      const rows = await db().sql`SELECT job_id, wo, reason, note, archived_by, archived_at FROM job_archive WHERE restored_at IS NULL ORDER BY archived_at DESC`;
+      let rows = await db().sql`SELECT job_id, wo, reason, note, archived_by, archived_at FROM job_archive WHERE restored_at IS NULL ORDER BY archived_at DESC`;
+      const scope = await pmScope(user);
+      if (scope) {
+        const wanted = new URL(req.url).searchParams.get("job_id");
+        if (wanted && !scope.ids.has(wanted)) return json({ error: "Not found." }, 404);
+        rows = rows.filter((row) => scope.ids.has(row.job_id) || row.archived_by === scope.pm);
+      }
       return json({ archived: rows });
     }
     if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -129,7 +141,16 @@ async function archiveApi(req, user) {
 async function vacateApi(req, user) {
   if (pmName(user) !== null) user = pmName(user);
   try {
-    if (req.method === "GET") return json({ overrides: await db().sql`SELECT job_id, wo, state, set_by, set_at FROM job_vacate ORDER BY set_at DESC` });
+    if (req.method === "GET") {
+      let rows = await db().sql`SELECT job_id, wo, state, set_by, set_at FROM job_vacate ORDER BY set_at DESC`;
+      const scope = await pmScope(user);
+      if (scope) {
+        const wanted = new URL(req.url).searchParams.get("job_id");
+        if (wanted && !scope.ids.has(wanted)) return json({ error: "Not found." }, 404);
+        rows = rows.filter((row) => scope.ids.has(row.job_id) || row.set_by === scope.pm);
+      }
+      return json({ overrides: rows });
+    }
     if (req.method !== "POST") return json({ error: "method" }, 405);
     const origin = req.headers.get("origin");
     if (origin && origin !== new URL(req.url).origin) return json({ error: "origin" }, 403);
@@ -152,7 +173,16 @@ async function vacateApi(req, user) {
 async function emailLogApi(req, user) {
   const pmn = pmName(user); if (pmn !== null) user = pmn;
   try {
-    if (req.method === "GET") return json({ events: await db().sql`SELECT id, event, action, ref_kind, ref_id, wo, recipient, template, actor, acting_as, created_at FROM email_log ORDER BY created_at DESC, id DESC LIMIT 5000` });
+    if (req.method === "GET") {
+      let events = await db().sql`SELECT id, event, action, ref_kind, ref_id, wo, recipient, template, actor, acting_as, created_at FROM email_log ORDER BY created_at DESC, id DESC LIMIT 5000`;
+      const scope = await pmScope(user);
+      if (scope) {
+        const wanted = new URL(req.url).searchParams.get("ref_id");
+        if (wanted && !scope.ids.has(wanted)) return json({ error: "Not found." }, 404);
+        events = events.filter((row) => row.actor === scope.pm || (row.ref_kind === "job" && scope.ids.has(row.ref_id)));
+      }
+      return json({ events });
+    }
     if (req.method !== "POST") return json({ error: "method" }, 405);
     const origin = req.headers.get("origin");
     if (origin && origin !== new URL(req.url).origin) return json({ error: "origin" }, 403);
@@ -231,9 +261,30 @@ if(location.hash==='#pin'&&$('pinf'))show('pinf');if(location.hash==='#admin')sh
   { status: 401, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 };
 
+async function pmScope(user) {
+  const pmn = pmName(user);
+  if (pmn === null) return null;
+  const office = PEOPLE.find((person) => person.name === pmn)?.office || null;
+  const ids = new Set();
+  const wos = new Set();
+  const rows = await db().sql`SELECT job_id, wo, pm, office FROM job_flow`;
+  for (const row of rows) if (jobVisibleToPm(row, pmn, office)) { ids.add(row.job_id); if (row.wo) wos.add(row.wo); }
+  for (const [id, packed] of Object.entries(JOBS)) {
+    const row = { job_id: id, pm: packed[0], office: packed[1], wo: packed[2] };
+    if (jobVisibleToPm(row, pmn, office)) { ids.add(id); if (row.wo) wos.add(row.wo); }
+  }
+  return { pm: pmn, office, ids, wos };
+}
+
 export default async (req, context) => {
-  if (!env("SESSION_SECRET") || !env("PORTAL_USERS")) return new Response("Portal not configured", { status: 503 });
   const url = new URL(req.url);
+  if (isPublicAsset(url.pathname)) return context.next();
+  if (isPublicPath(url.pathname)) {
+    const service = getSliceService(url.origin, env("INTAKE_TOKEN_SECRET") || env("SESSION_SECRET"));
+    const pub = await handlePublic(req, { service, origin: url.origin });
+    if (pub) return pub;
+  }
+  if (!env("SESSION_SECRET") || !env("PORTAL_USERS")) return new Response("Portal not configured", { status: 503 });
   if (url.pathname === "/logout") return new Response(null, { status: 302, headers: { location: "/login", "set-cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } });
   if (url.pathname === "/login" && req.method === "POST") {
     const f = await req.formData();
@@ -255,16 +306,17 @@ export default async (req, context) => {
     const exp = Math.floor(Date.now() / 1000) + TTL, val = `${email}|${exp}|${await hmac(email + "|" + exp)}`;
     return new Response(null, { status: 303, headers: { location: email.startsWith("pm:") ? "/pm.html?pm=" + encodeURIComponent(email.slice(3)) : "/director.html", "set-cookie": `${COOKIE}=${encodeURIComponent(val)}; Path=/; Max-Age=${TTL}; HttpOnly; Secure; SameSite=Lax` } });
   }
-  if (url.pathname === "/join" && env("PORTAL_PUBLIC_JOIN") === "on") return SUP_API.joinPage(req, context); // public supplier join form (tokenised link), flag default off
-  if (url.pathname === "/request" && env("PORTAL_PUBLIC_REQUEST") === "on") return JOBS_API.requestPage(req, context); // public tenant form, flag default off
+  if (url.pathname === "/join" && isPublicFlagOn(env("PORTAL_PUBLIC_JOIN"))) return SUP_API.joinPage(req, context); // public supplier join form. Flag accepts 1, true, or on.
+  if (url.pathname === "/request" && isPublicFlagOn(env("PORTAL_PUBLIC_REQUEST"))) return JOBS_API.requestPage(req, context); // public tenant form. Flag accepts 1, true, or on.
   const user = await validSession(req);
   if (!user) return url.pathname.startsWith("/api/") ? json({ error: "auth" }, 401) : page();
   const pmn = pmName(user);
   if (pmn !== null) { // PM session: own workspace + contractors only, always scoped to themselves
     if (url.pathname === "/api/me") return json({ admin: false, via: "pm", person: pmn });
-    const p = url.pathname;
-    if (p === "/" || p === "/login" || p.endsWith(".html") && !PM_PAGES.includes(p)) {
-      if (p.startsWith("/api/")) return json({ error: "admin only" }, 403);
+    if (url.pathname.startsWith("/api/")) {
+      const gate = guardApi({ pathname: url.pathname, role: "pm" });
+      if (!gate.ok) return json({ error: gate.error }, gate.status);
+    } else if (pmBlockedPage(url.pathname)) {
       return new Response(null, { status: 302, headers: { location: "/pm.html?pm=" + encodeURIComponent(pmn) } });
     }
     if (p === "/pm.html" && url.searchParams.get("pm") !== pmn) return new Response(null, { status: 302, headers: { location: "/pm.html?pm=" + encodeURIComponent(pmn) } });
@@ -273,6 +325,11 @@ export default async (req, context) => {
     const A = String(env("PORTAL_ADMINS") || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
     return json({ admin: user === "pin" || !A.length || A.includes(user), via: user === "pin" ? "pin" : "password", person: user === "pin" ? null : user });
   }
+  {
+    const service = getSliceService(url.origin, env("INTAKE_TOKEN_SECRET") || env("SESSION_SECRET"));
+    const slice = await handleAuthedSlice(req, actorFromUser(user, PEOPLE), service);
+    if (slice) return slice;
+  }
   if (url.pathname === "/api/archive") return archiveApi(req, user);
   if (url.pathname === "/api/vacate") return vacateApi(req, user);
   if (url.pathname === "/api/email-log") return emailLogApi(req, user);
@@ -280,7 +337,7 @@ export default async (req, context) => {
   { const A = String(env("PORTAL_ADMINS") || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean), admin = pmn === null && (user === "pin" || !A.length || A.includes(user)), who = pmn !== null ? pmn : user;
     if (url.pathname === "/api/join-review") return SUP_API.joinReviewApi(req, who, admin);
     if (url.pathname === "/api/optouts") return SUP_API.optoutsApi(req, who, admin);
-    if (url.pathname === "/api/reach") return SUP_API.reachApi(req, who, (id) => pmOwns(user, [id])); }
+    if (url.pathname === "/api/reach") return SUP_API.reachApi(req, who, (id) => pmOwns(user, [id]), await pmScope(user)); }
   if (url.pathname === "/api/jobs") return JOBS_API.jobsApi(req, user);
   if (url.pathname === "/api/photo") return JOBS_API.photoApi(req, user);
   if (url.pathname === "/login") return new Response(null, { status: 302, headers: { location: "/director.html" } });

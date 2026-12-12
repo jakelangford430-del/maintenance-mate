@@ -1,3 +1,4 @@
+import { TRADE_LABELS as TRADES, classifyTrade } from "./trades.js";
 (function(){
 const NONSUP=/^(owner attending|tenant attending|strata attending|owners contractor attending|insurance claim in progress|platinum property co|water corporation|other|tbc|tba|agent|n\/?a|none|unknown|various|misc)$|\b(owners?|tenants?|strata|agent|landlord)('?s)?\b.*\b(attending|arranged|arranging)\b|insurance claim/i;
 (function scrub(o){if(Array.isArray(o)){for(let i=o.length-1;i>=0;i--){const v=o[i];if(v&&typeof v==='object'&&typeof v.name==='string'&&NONSUP.test(v.name.trim()))o.splice(i,1);else scrub(v)}}else if(o&&typeof o==='object')for(const k in o)scrub(o[k])})([window.PORTAL.suppliers_dir,window.PORTAL.find_trade,window.PORTAL.matt]);
@@ -281,21 +282,15 @@ const TST={'Repair request':'new','Accept tenant request':'new','Choose action':
 const CLOSED=new Set(['completed','invoiced','sent_pm']);
 const SL={new:'New',quoting:'Quoting',awaiting_owner:'Awaiting owner',approved:'Owner approved',declined:'Owner declined',booked:'Booked',completed:'Completed',invoiced:'Invoiced',sent_pm:'Sent to PropertyMe'};
 const FILT=[['new','New',s=>s==='new'],['quoting','Quoting',s=>s==='quoting'||s==='approved'||s==='declined'],['awaiting_owner','Awaiting owner',s=>s==='awaiting_owner'],['booked','Booked',s=>s==='booked'],['completed','Completed',s=>s==='completed'],['invoiced','Invoiced',s=>s==='invoiced'||s==='sent_pm']];
-const TRADES=['Plumbing & gas','Electrical','Air-con & heating','Locks & security','Glass & windows','Roofing & gutters','Fencing & gates','Garden & trees','Pest control','Cleaning & carpets','Painting','Appliances','Doors & garage','Building & handyman','Other'];
 const normA=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\b(street)\b/g,'st').replace(/\broad\b/g,'rd').replace(/\bavenue\b/g,'ave').replace(/\bdrive\b/g,'dr').replace(/\bplace\b/g,'pl').replace(/\bcourt\b/g,'ct').replace(/\bcrescent\b/g,'cres').replace(/\bparade\b/g,'pde').replace(/\bterrace\b/g,'tce').replace(/\bclose\b/g,'cl').replace(/\bboulevard\b/g,'bvd').replace(/\bhighway\b/g,'hwy').replace(/\s+/g,' ').trim();
 const JS_=(s,d)=>{try{return s?JSON.parse(s):d}catch(e){return d}};
 const money=v=>v==null||v===''?'':'$'+Number(v).toLocaleString('en-AU',{minimumFractionDigits:Number(v)%1?2:0,maximumFractionDigits:2});
 const SLA={P1:2,P2:7};
 /* Matt's triage: explainable keyword rules from config.json property_categories plus a trade keyword map */
 const PCR=(C.property_categories||{}).rules||{},rxL=L=>L&&L.length?new RegExp('\\b('+L.join('|')+')\\b','i'):null;
-const TRK=[['Plumbing & gas',/\b(leak\w*|drip\w*|tap|taps|toilet|cistern|drain\w*|blocked|pipe\w*|plumb\w*|shower|basin|sink|hot water|hws|sewer|sewage|burst|flood\w*|gas)\b/i],['Electrical',/\b(electric\w*|power|gpo|power ?points?|switch(board)?|circuit|breaker|wiring|lights?|downlights?|sparking|rcd|safety switch|smoke (alarm|detector)s?)\b/i],
- ['Air-con & heating',/\b(air ?con\w*|split system|evaporative|cooler|heater|heating|a\/c)\b/i],['Locks & security',/\b(lock\w*|keys?|deadlock|security|break[ -]?in|not secure)\b/i],['Glass & windows',/\b(window\w*|glass|glazing|fly ?screens?|screens?|blinds?|curtains?|shutters?)\b/i],
- ['Roofing & gutters',/\b(roof\w*|gutter\w*|downpipes?|ceiling)\b/i],['Fencing & gates',/\b(fenc\w*|gates?)\b/i],['Garden & trees',/\b(garden\w*|lawn|trees?|retic\w*|hedge|weeds?|branch\w*)\b/i],['Pest control',/\b(pests?|termites?|ants|cockroach\w*|rodents?|rats?|mice|wasps?|bees)\b/i],
- ['Cleaning & carpets',/\b(clean\w*|carpets?|mould|mold)\b/i],['Painting',/\b(paint\w*|scuff\w*|touch[ -]?ups?)\b/i],['Appliances',/\b(oven|stove|cooktop|dishwasher|rangehood|washing machine|dryer|appliance\w*)\b/i],['Doors & garage',/\b(doors?|garage|roller door|sliding door)\b/i],['Building & handyman',/\b(cupboard\w*|cabinet\w*|drawers?|deck\w*|skirting|wardrobe\w*|tiles?|tiling|handle|towel rail|letterbox|wall|floor\w*|repair)\b/i]];
 const HINTL={water:'Water',power:'Power',gas:'Gas',security:'Security'};
 function mattTriage(text,hints){text=String(text||'');hints=hints||[];const hit=(re)=>{const m=re&&text.match(re);return m?m[0]:''};
- let tr='Other',tw='';for(const [t,re] of TRK){const m=hit(re);if(m){tr=t;tw=m;break}}
- if(tr==='Other'){if(hints.includes('water'))tr='Plumbing & gas';else if(hints.includes('power'))tr='Electrical';else if(hints.includes('gas'))tr='Plumbing & gas';else if(hints.includes('security'))tr='Locks & security'}
+ const cls=classifyTrade(text,hints);let tr=cls.trade,tw=cls.keyword||'';
  const u=hit(rxL(PCR.urgent_safety)),hp=hints.filter(h=>HINTL[h]);let p='P3',why;
  if(u||hp.length){p='P1';why=u?`"${u}" reads as urgent or unsafe`:`tenant ticked ${hp.map(h=>HINTL[h].toLowerCase()).join(', ')} affected`}
  else{const c=hit(rxL(PCR.compliance)),e=hit(rxL(PCR.electrical)),w=hit(rxL(PCR.water)),v=hit(rxL((C.vacate||{}).include)),co=hit(rxL(PCR.cosmetic));
@@ -574,26 +569,6 @@ backlog(){
  main.addEventListener('input',e=>{if(e.target.matches('[data-q]')){S.q=e.target.value;draw()}});
  R.backlog=()=>{[...S.sel].forEach(id=>(AR.has(id)||isVac(JB[id]))&&S.sel.delete(id));draw()};
  draw();
-},
-pm(){
- const pms=[...new Set(P.jobs.map(j=>j.pm).filter(Boolean))].sort();
- const pm=me, js=P.jobs.filter(j=>j.pm===pm), urg=js.filter(j=>j.triage==='P1').sort((a,b)=>b.days_open-a.days_open);
- const rec=js.filter(j=>j.reconfirm&&j.triage!=='P1'), rest=js.filter(j=>j.triage!=='P1'&&!j.reconfirm).sort((a,b)=>(a.next_due||'').localeCompare(b.next_due||'')||b.days_past_sla-a.days_past_sla);
- const ok=js.filter(j=>!j.overdue).length, uo=urg.filter(j=>j.overdue).length, office=js[0]?.office||'';
- const hr=new Date().getHours(), gr=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
- main.innerHTML=`<div class="hero"><div class="cap">My portfolio · ${esc(office)} <select class="input" style="display:inline-block;width:auto;margin-left:12px;padding:4px 10px" aria-label="Property manager">${pms.map(p=>`<option ${p===pm?'selected':''}>${esc(p)}</option>`).join('')}</select></div>
- <h1 class="display" style="margin-top:18px;max-width:20ch">${gr}, ${esc(pm.split(' ')[0])}. Your portfolio has ${js.length} open maintenance jobs, <em>and ${urg.length} urgent ones to clear first.</em></h1>
- <p class="lede">${js.filter(j=>j.next_party==='supplier').length} are waiting on a supplier and ${js.filter(j=>j.next_party==='owner').length} on an owner. ${rec.length} need you to reconfirm the tenant and the need.</p>
- <div class="act"><a class="btn btn-primary" href="#urgent">Clear the urgent ${urg.length} ${ICON.arrow}</a>${DRAFT}</div>
- <div class="cap" style="margin-top:40px">Backlog focus</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;max-width:640px;margin-top:12px">
- <div><div class="prog"><i style="width:${urg.length?Math.round(100*(urg.length-uo)/urg.length):100}%"></i></div><div class="muted num" style="font-size:13px;margin-top:8px">Urgent on target · ${urg.length-uo} of ${urg.length}</div></div>
- <div><div class="prog"><i style="width:${Math.round(100*ok/(js.length||1))}%"></i></div><div class="muted num" style="font-size:13px;margin-top:8px">Backlog on target · ${ok} of ${js.length}</div></div></div></div>
- <section id="urgent"><div class="sh"><h2 class="display">Urgent (P1)</h2><span class="cap">${urg.length} jobs</span></div><ul class="rows">${urg.map(j=>row(j)).join('')||'<li class="empty">No urgent jobs.</li>'}</ul></section>
- ${office?urgentPanel(office):''}
- <section><div class="sh"><h2 class="display">Reconfirm before spending</h2><span class="cap">${rec.length} jobs</span></div><ul class="rows">${rec.map(j=>row(j,`<div class="h" style="margin-top:6px">${esc(j.reconfirm_reasons||'')}</div><div style="display:flex;gap:18px;margin-top:6px"><label class="chk"><input type="checkbox"> Tenant still current</label><label class="chk"><input type="checkbox"> Work still required</label></div>`)).join('')}</ul></section>
- <section><div class="sh"><h2 class="display">Backlog by next due</h2><span class="cap">${rest.length} jobs</span></div><ul class="rows">${rest.map(j=>row(j)).join('')}</ul></section>`;
- $('select',main).onchange=e=>location.search='?pm='+encodeURIComponent(e.target.value);
- swipe(main);
 },
 directory(){
  const S=P.suppliers_dir, offs=S.offices; let off=Q.get('office')||offs[0], q='';const WANT=Q.get('batch');

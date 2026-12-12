@@ -3,6 +3,8 @@
 import { JOBS, ADDR, SUBURB_OFFICE, AS_OF, norm } from "./jobs_index.js";
 import { PEOPLE } from "./people.js";
 import { getStore } from "@netlify/blobs";
+import { TRADE_LABELS, canonicalTrade } from "../../../app/assets/trades.js";
+import { validatePhotoList, photoError } from "./photos.js";
 
 const OFFICE_OF = Object.fromEntries(PEOPLE.map((p) => [p.name, p.office]));
 const TAPI_STAGE = { "Repair request": "new", "Accept tenant request": "new", "Choose action": "new", "Awaiting quote": "quoting", "Review quote": "quoting",
@@ -10,7 +12,7 @@ const TAPI_STAGE = { "Repair request": "new", "Accept tenant request": "new", "C
   "Job scheduled": "booked", "Awaiting invoice": "booked", "Processing invoice": "booked" };
 const CLOSED = ["completed", "invoiced", "sent_pm"];
 const HINTS = ["water", "power", "gas", "security"];
-const TRADES = ["Plumbing & gas","Electrical","Air-con & heating","Locks & security","Glass & windows","Roofing & gutters","Fencing & gates","Garden & trees","Pest control","Cleaning & carpets","Painting","Appliances","Doors & garage","Building & handyman","Other"];
+const TRADES = TRADE_LABELS;
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const COLS = ["job_id", "source", "wo", "origin", "title", "description", "location", "address", "office", "pm", "tenant_name", "tenant_contact", "hints", "photos", "test", "stage",
   "triage", "trade", "triage_reason", "triaged_by", "triaged_at", "quotes", "accepted_quote", "owner_decision", "owner_by", "owner_at", "booked_supplier", "booked_date", "booked_by", "booked_at",
@@ -136,7 +138,7 @@ export function makeJobs({ db, json, pmName, env, inc }) {
         case "take": if (r.pm) return bad("Already assigned."); r.pm = pmn ?? t(b.pm, 80); if (!r.pm || OFFICE_OF[r.pm] === undefined) return json({ error: "pm" }, 400); detail = { pm: r.pm }; break;
         case "assign": if (pmn !== null) return json({ error: "admin only" }, 403); if (OFFICE_OF[b.pm] === undefined) return json({ error: "pm" }, 400); detail = { from: r.pm, pm: b.pm }; r.pm = b.pm; break;
         case "triage": {
-          if (!/^P[1-4]$/.test(b.triage || "") || !TRADES.includes(b.trade)) return json({ error: "triage" }, 400);
+          const trade = canonicalTrade(b.trade); if (!/^P[1-4]$/.test(b.triage || "") || !trade) return json({ error: "Choose a priority and a trade from the list." }, 400); b.trade = trade;
           Object.assign(r, { triage: b.triage, trade: b.trade, triage_reason: t(b.reason, 300), triaged_by: who, triaged_at: at }); detail = { triage: b.triage, trade: b.trade, changed: !!b.changed }; break; }
         case "quotes_request": {
           if (!["new", "quoting", "declined", "approved"].includes(r.stage)) return bad("Quotes can't be requested at this stage.");
@@ -203,7 +205,7 @@ export function makeJobs({ db, json, pmName, env, inc }) {
         if (!isAdmin(user)) {
           const jid = key.startsWith("jobs/") ? key.split("/")[1] : null;
           const rows = jid ? [await load(jid)] : await db().sql`SELECT * FROM job_flow WHERE photos LIKE ${'%"' + key + '"%'}`;
-          if (!rows.some((r) => r && canSee(user, r))) return json({ error: "forbidden" }, 403);
+          if (!rows.some((r) => r && canSee(user, r))) return json({ error: "Not found." }, 404);
         }
         const r = await blobs().getWithMetadata(key, { type: "arrayBuffer" }); if (!r) return json({ error: "not found" }, 404);
         return new Response(r.data, { headers: { "content-type": r.metadata?.type || "image/jpeg", "cache-control": "private, no-store" } });
@@ -220,7 +222,7 @@ export function makeJobs({ db, json, pmName, env, inc }) {
     } catch (e) { console.error("photo store error", e?.message); return json({ error: "Photo storage is unavailable." }, 503); }
   }
 
-  // ---- Public tenant request form (/request), only when PORTAL_PUBLIC_REQUEST=on ----
+  // ---- Public tenant request form (/request). Enabled when PORTAL_PUBLIC_REQUEST is 1, true, or on. ----
   const REQ_WIN = 60 * 60 * 1000, REQ_IP_MAX = 5, REQ_ALL_MAX = 60;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const SAFE = `<div class="em"><b>Emergency?</b> If anyone is in danger call <b>000</b>. Gas smell: turn the gas off at the meter if safe and call ATCO Gas faults on <b>13 13 52</b>. Power out or sparking: stay clear and call Western Power on <b>13 13 51</b>. Burst pipe: turn the water off at the mains. Then send this form so we can arrange a contractor.</div>`;
@@ -257,10 +259,13 @@ button{padding:14px;border:0;border-radius:999px;background:#171927;color:#fff;f
     } catch { return shell(`<h1>Form unavailable</h1><p>Please try again later or call your property manager.</p>`, 503); }
     if (!v.address || !v.tenant_name || !v.tenant_contact || !v.description) return form("Please fill in the address, your name, a phone or email, and what's wrong.", v);
     const hints = f.getAll("hints").map(String).filter((h) => HINTS.includes(h)), photos = [];
+    const incoming = f.getAll("photos").filter((p) => p && typeof p !== "string" && p.size);
+    const checked = validatePhotoList(incoming, { maxCount: 3 });
+    if (!checked.ok) return form(photoError(checked), v);
     try {
-      for (const p of f.getAll("photos").slice(0, 3)) {
-        if (!p || typeof p === "string" || !p.size) continue; const type = p.type || "";
-        if (!IMG[type] || p.size > MAXB) continue; const key = `intake/${crypto.randomUUID()}`;
+      for (const p of checked.accepted) {
+        const type = p.type || "";
+        const key = `intake/${crypto.randomUUID()}`;
         await blobs().set(key, await p.arrayBuffer(), { metadata: { type, by: "tenant_form", at: now() } }); photos.push(key);
       }
       const title = v.description.split(/[.\n]/)[0].slice(0, 100);
